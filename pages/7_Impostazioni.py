@@ -20,7 +20,8 @@ from services.supabase_credential_service import (
     delete_pat,
     store_pat,
 )
-from services.supabase_bootstrap_service import SupabaseBootstrapError, verify_project_connection
+from services.database_mode_service import get_mode, set_mode
+from services.supabase_bootstrap_service import SupabaseBootstrapError, bootstrap_database, verify_project_connection
 
 from utils.page_header import render_page_header
 from utils.supabase import extract_project_ref
@@ -28,6 +29,38 @@ from utils.supabase import extract_project_ref
 init_db()
 
 st.subheader("Impostazioni")
+
+mode = get_mode()
+
+if mode is None:
+    st.markdown("### Introduzione")
+    st.write(
+        "Benvenuto in **Private Barber Manager**.\n\n"
+        "Questo gestionale ti permette di gestire clienti, servizi, collaboratori, "
+        "appuntamenti e incassi.\n\n"
+        "Per iniziare devi scegliere il database da utilizzare:\n"
+        "- **Locale**: i dati restano sul database SQLite in locale.\n"
+        "- **Remoto**: i dati vengono salvati su **Supabase** (database cloud).\n\n"
+        "Dopo la scelta verrà creata la struttura del database se necessario."
+    )
+    selected_mode = st.radio("Modalità database", options=["local", "remote"], key="database_mode_radio")
+    if st.button("Conferma scelta", type="primary"):
+        if set_mode(selected_mode):
+            if selected_mode == "local":
+                init_db()
+            st.rerun()
+else:
+    selected_mode = st.radio(
+        "Modalità database",
+        options=["local", "remote"],
+        value=mode,
+        key="database_mode_radio",
+    )
+    if st.button("Salva modalità", type="secondary"):
+        if set_mode(selected_mode):
+            if selected_mode == "local":
+                init_db()
+            st.rerun()
 
 tab_locale, tab_remota = st.tabs(["Database locale", "Database remoto"])
 
@@ -193,6 +226,10 @@ with tab_remota:
 
         project_url = st.text_input("Project URL", placeholder="https://xxxxx.supabase.co")
         pat_token = st.text_input("Personal Access Token (PAT)", type="password", placeholder="Token di accesso...")
+        remote_db_url = st.text_input(
+            "Database URL (PostgreSQL) per il bootstrap",
+            placeholder="postgresql://postgres:***@localhost:5432/postgres",
+        )
 
         project_ref = extract_project_ref(project_url) if project_url else None
         if project_ref:
@@ -214,9 +251,10 @@ with tab_remota:
                             f"Project Reference ID rilevato: {project_ref}. "
                             "Il token è stato memorizzato temporaneamente."
                         )
-                        # Verifica la connessione al progetto via Management API
-                        result = verify_project_connection(project_url, pat_token, verify=False)
-                        st.success("Connessione al progetto Supabase verificata con successo.")
+                        # Verifica la connessione e applica migrazioni (bootstrap) al database remoto
+                        bootstrap_result = bootstrap_database(project_url, pat_token, remote_db_url, verify=False)
+                        st.success("Connessione al progetto Supabase verificata e migrazioni applicate.")
+                        st.info(f"Stato database dopo bootstrap: {bootstrap_result.get('status')}")
                     except CredentialStoreUnavailableError:
                         # Se il vault non è disponibile, interrompiamo senza salvare in chiaro
                         st.error(
