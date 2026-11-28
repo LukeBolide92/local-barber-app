@@ -30,7 +30,7 @@ from services.supabase_credential_service import (
     store_pat,
 )
 from services.database_mode_service import get_mode, set_mode
-from services.supabase_bootstrap_service import SupabaseBootstrapError, verify_project_connection
+from services.supabase_bootstrap_service import SupabaseBootstrapError, run_remote_migration_via_management_api, verify_project_connection
 
 from utils.page_header import render_page_header
 from utils.supabase import extract_project_ref
@@ -264,6 +264,7 @@ with tab_remota:
                         # Verifica la connessione al progetto via Management API
                         result = verify_project_connection(project_url, pat_token, verify=False)
                         st.success("Connessione al progetto Supabase verificata con successo.")
+                        st.session_state["supabase_migration_available"] = True
                     except CredentialStoreUnavailableError:
                         # Se il vault non è disponibile, interrompiamo senza salvare in chiaro
                         st.error(
@@ -290,6 +291,17 @@ with tab_remota:
                                 delete_pat(project_ref)
                                 st.success("Credenziali (PAT) cancellate dal vault.")
                                 st.rerun()
+
+        if st.session_state.get("supabase_migration_available"):
+            if st.button("Lancia la migrazione", type="secondary"):
+                try:
+                    migration_result = run_remote_migration_via_management_api(project_url, pat_token, verify=False)
+                    st.success(f"Migrazione eseguita con successo: {migration_result.get('status')}")
+                except SupabaseBootstrapError as migration_err:
+                    st.error(f"Esecuzione migrazione fallita: {migration_err}")
+                except Exception:
+                    logger.exception("Errore imprevisto durante l'esecuzione della migrazione.")
+                    st.error("Errore imprevisto durante l'esecuzione della migrazione. Riprova.")
 
 # st.markdown("---")
 render_page_header("Informazioni")

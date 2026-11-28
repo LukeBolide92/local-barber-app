@@ -200,3 +200,58 @@ def bootstrap_database(project_url: str, pat: str, db_url: str, verify: bool = T
         }
     finally:
         engine.dispose()
+
+
+def run_remote_migration_via_management_api(project_url: str, pat: str, verify: bool = False) -> dict:
+    """Esegue la migrazione SQL sul database remoto tramite Management API.
+
+    Genera il SQL della migrazione in modalita' offline tramite Alembic e lo invia
+    all'endpoint SQL della Management API di Supabase usando il PAT.
+
+    Args:
+        project_url: Project URL del progetto (es. ``https://<ref>.supabase.co``).
+        pat: Personal Access Token per la Management API.
+        verify: Se impostato a ``False``, disattiva la verifica SSL (proxy/firewall aziendale).
+
+    Returns:
+        Dict con stato dell'esecuzione della migrazione.
+
+    Raises:
+        SupabaseBootstrapError: se Project Ref non estraibile, SQL non generabile, PAT non valido o errore API.
+    """
+    from alembic import command
+    from alembic.config import Config
+    from pathlib import Path
+    import contextlib
+    import io
+
+    project_ref = extract_project_ref(project_url)
+    if not project_ref:
+        raise SupabaseBootstrapError("Impossibile estrarre il Project Reference ID.")
+
+    root = Path(__file__).resolve().parent.parent
+    cfg = Config(str(root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(root / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", "postgresql://")
+
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        command.upgrade(cfg, "head", sql=True)
+    sql = buffer.getvalue().strip()
+    if not sql:
+        raise SupabaseBootstrapError("Impossibile generare la migrazione SQL.")
+
+    url = f"{SUPABASE_MANAGEMENT_API_URL}/v1/projects/{project_ref}/database/query"
+    try:
+        response = requests.post(url, headers={"Authorization": f"Bearer {pat}"}, json={"query": sql}, timeout=120, verify=verify)
+    except RequestException as e:
+        logger.error(f"Errore di connessione durante la migrazione remota: {e}")
+        raise SupabaseBootstrapError(f"Impossibile connettersi alla Management API durante la migrazione: {e}") from e
+
+    if response.status_code in (200, 201, 204):
+        return {"status": "ok", "project_ref": project_ref, "sql_executed": True, "sql_length": len(sql)}
+    if response.status_code == 401:
+        raise SupabaseBootstrapError("PAT non valido o non autorizzato.")
+    if response.status_code == 404:
+        raise SupabaseBootstrapError("Progetto non trovato.")
+    raise SupabaseBootstrapError(f"Errore durante l'esecuzione della migrazione: HTTP {response.status_code}")

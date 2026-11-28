@@ -10,6 +10,7 @@ from services.supabase_bootstrap_service import (
     analyze_schema,
     apply_migrations,
     bootstrap_database,
+    run_remote_migration_via_management_api,
     stamp_schema,
     verify_project_connection,
 )
@@ -180,3 +181,26 @@ class TestBootstrapDatabase:
 
         assert result["migrated"] is True
         assert result["status"] == "ready"
+
+
+class TestRunRemoteMigrationViaManagementApi:
+    @patch("services.supabase_bootstrap_service.requests.post")
+    def test_run_remote_migration_ok(self, mock_post):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_post.return_value = mock_response
+
+        result = run_remote_migration_via_management_api("https://abc123xyz.supabase.co", "pat-token")
+
+        assert result["status"] == "ok"
+        assert result["project_ref"] == "abc123xyz"
+        mock_post.assert_called_once()
+
+    @patch("services.supabase_bootstrap_service.requests.post")
+    def test_run_remote_migration_unauthorized(self, mock_post):
+        mock_response = MagicMock()
+        mock_response.status_code = 401
+        mock_post.return_value = mock_response
+
+        with pytest.raises(SupabaseBootstrapError):
+            run_remote_migration_via_management_api("https://abc123xyz.supabase.co", "pat-token")
