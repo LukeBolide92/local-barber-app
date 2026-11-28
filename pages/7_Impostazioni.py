@@ -53,7 +53,7 @@ else:
     selected_mode = st.radio(
         "Modalità database",
         options=["local", "remote"],
-        value=mode,
+        index=0 if mode == "local" else 1,
         key="database_mode_radio",
     )
     if st.button("Salva modalità", type="secondary"):
