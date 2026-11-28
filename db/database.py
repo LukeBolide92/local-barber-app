@@ -106,12 +106,17 @@ def _add_payment_columns_if_missing(engine=engine, session_factory=None) -> None
 
 
 def init_db():
-    """Crea le tabelle se non esistono e migra colonne di pagamento."""
-    from models import Client, Service, Collaborator, Appointment  # noqa: F401
-    Base.metadata.create_all(engine)
-    # Esegui migrazione colonne esistenti
-    _add_payment_columns_if_missing()
-    logger.info("Database tables initialized and migrated.")
+    """Esegue le migrazioni Alembic pendenti (upgrade head)."""
+    from alembic import command
+    from alembic.config import Config
+    from pathlib import Path
+
+    ini_path = Path(__file__).resolve().parent / "alembic.ini"
+    cfg = Config(str(ini_path))
+    cfg.set_main_option("script_location", str(Path(__file__).resolve().parent / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{DB_PATH}")
+    command.upgrade(cfg, "head")
+    logger.info("Database schema migrated to head.")
 
 
 @contextmanager
