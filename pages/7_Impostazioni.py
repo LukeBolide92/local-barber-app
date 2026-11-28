@@ -20,6 +20,7 @@ from services.supabase_credential_service import (
     delete_pat,
     store_pat,
 )
+from services.supabase_bootstrap_service import SupabaseBootstrapError, verify_project_connection
 
 from utils.page_header import render_page_header
 from utils.supabase import extract_project_ref
@@ -176,7 +177,7 @@ with tab_remota:
         st.write("Crea un nuovo progetto Supabase: scegli il nome, la regione e crea la password del database (conservala in un luogo sicuro). Il gestionale non richiede la password del database.")
         st.markdown("**Passaggio 3 – Recupero Project URL**")
         st.write("Nel pannello di controllo di Supabase, clicca sul pulsante **'Connect'**, seleziona **'Connect via API'** e copia il valore del campo **'SUPABASE_URL'** (formato `https://<project-ref>.supabase.co`). Incollalo nel campo dedicato della prossima sezione.")
-        st.markdown("**Passaggio 4 – Creazione Personal Access Token**")
+        st.markdown("**Passaggio 4 – Creazione Personal Access Token (PAT)**")
         st.markdown("Genera un PAT in Supabase: vai su Dashboard → Account → Access Tokens → Generate new token"
                     "\n\nImposta l'organizzazione e il progetto, scegli scadenza **Never** e seleziona **Full Access**."
                     "<br>Il token serve per il setup iniziale del progetto; una volta impostato, puoi generare un token con scadenza settimanale / mensile / annuale in base alla tua preferenza.", unsafe_allow_html=True)
@@ -213,12 +214,17 @@ with tab_remota:
                             f"Project Reference ID rilevato: {project_ref}. "
                             "Il token è stato memorizzato temporaneamente."
                         )
+                        # Verifica la connessione al progetto via Management API
+                        result = verify_project_connection(project_url, pat_token)
+                        st.success("Connessione al progetto Supabase verificata con successo.")
                     except CredentialStoreUnavailableError:
                         # Se il vault non è disponibile, interrompiamo senza salvare in chiaro
                         st.error(
                             "Impossibile salvare le credenziali: sistema di protezione credenziali non disponibile. "
                             "Immettere i dati di nuovo se si riprova."
                         )
+                    except SupabaseBootstrapError as e:
+                        st.error(f"Verifica collegamento fallita: {e}")
                     except Exception:
                         # Non mostrare mai il token nelle risposte all'utente
                         st.error(
