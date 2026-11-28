@@ -71,6 +71,25 @@ else:
                 init_db()
             st.rerun()
 
+def configure_new_supabase():
+    with st.expander("Crea un progetto Supabase"):
+        st.markdown("**1 – Creazione account**")
+        st.write("Crea un account gratuito su [Supabase](https://supabase.com).")
+        st.markdown("**2 – Creazione progetto**")
+        st.write(
+            "Crea un nuovo progetto Supabase: scegli il nome, la regione e crea la password del database (conservala in un luogo sicuro). Il gestionale non richiede la password del database.")
+        st.markdown("**3 – Recupero Project URL**")
+        st.write(
+            "Nel pannello di controllo di Supabase, clicca sul pulsante **'Connect'**, seleziona **'Connect via API'** e copia il valore del campo **'SUPABASE_URL'** (formato `https://<project-ref>.supabase.co`). Incollalo nel campo dedicato della prossima sezione.")
+        st.markdown("**4 – Creazione Personal Access Token (PAT)**")
+        st.markdown("Genera un PAT in Supabase: vai su Dashboard → Account → Access Tokens → Generate new token"
+                    "\n\nImposta l'organizzazione e il progetto, scegli scadenza **Never** e seleziona **Full Access**."
+                    "<br>Il token serve per il setup iniziale del progetto; una volta impostato, puoi generare un token con scadenza settimanale / mensile / annuale in base alla tua preferenza.",
+                    unsafe_allow_html=True)
+
+        st.markdown("**5 – Collegamento**")
+        st.write("Inserisci Project URL e PAT, poi premi il pulsante **'Verifica e configura'**.")
+
 tab_locale, tab_remota = st.tabs(["Database locale", "Database remoto"])
 
 with tab_locale:
@@ -210,23 +229,9 @@ with tab_remota:
     st.info("Configura il tuo **supabase remoto** per il tuo gestionale e per l'applicazione per le prenotazioni")
 
     # ---------------------------------------------------------------------------
-    # Possibilità A: Configura Supabase (guida passo passo)
+    # Possibility A: configura supabase (guide passo passo)
     # ---------------------------------------------------------------------------
-    with st.expander("Crea un progetto Supabase"):
-        st.markdown("**Passaggio 1 – Creazione account**")
-        st.write("Crea un account gratuito su [Supabase](https://supabase.com).")
-        st.markdown("**Passaggio 2 – Creazione progetto**")
-        st.write("Crea un nuovo progetto Supabase: scegli il nome, la regione e crea la password del database (conservala in un luogo sicuro). Il gestionale non richiede la password del database.")
-        st.markdown("**Passaggio 3 – Recupero Project URL**")
-        st.write("Nel pannello di controllo di Supabase, clicca sul pulsante **'Connect'**, seleziona **'Connect via API'** e copia il valore del campo **'SUPABASE_URL'** (formato `https://<project-ref>.supabase.co`). Incollalo nel campo dedicato della prossima sezione.")
-        st.markdown("**Passaggio 4 – Creazione Personal Access Token (PAT)**")
-        st.markdown("Genera un PAT in Supabase: vai su Dashboard → Account → Access Tokens → Generate new token"
-                    "\n\nImposta l'organizzazione e il progetto, scegli scadenza **Never** e seleziona **Full Access**."
-                    "<br>Il token serve per il setup iniziale del progetto; una volta impostato, puoi generare un token con scadenza settimanale / mensile / annuale in base alla tua preferenza.", unsafe_allow_html=True)
-
-        st.markdown("**Passaggio 5 – Collegamento**")
-        st.write("Inserisci Project URL e PAT, poi premi il pulsante **'Verifica e configura'**.")
-
+    configure_new_supabase()
     # ---------------------------------------------------------------------------
     # Possibilità B: Ho già un progetto Supabase
     # ---------------------------------------------------------------------------
