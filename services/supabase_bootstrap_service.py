@@ -18,7 +18,7 @@ import logging
 
 import requests
 from requests.exceptions import RequestException
-from sqlalchemy import inspect as sa_inspect
+from sqlalchemy import create_engine, inspect as sa_inspect
 
 from db.database import Base
 from utils.supabase import extract_project_ref
@@ -127,3 +127,76 @@ def stamp_schema(url: str, revision: str = "head") -> None:
     cfg.set_main_option("script_location", str(project_root / "migrations"))
     cfg.set_main_option("sqlalchemy.url", url)
     command.stamp(cfg, revision)
+
+
+def apply_migrations(url: str, revision: str = "head") -> None:
+    """Applica le migrazioni Alembic in avanti (upgrade) al database con l'URL dato.
+
+    Stesso meccanismo di ``stamp_schema``, ma per l'avanzamento delle migrazioni:
+    esegue ``alembic upgrade <revision>`` sul database indicato.
+
+    Args:
+        url: SQLAlchemy URL del database (es. SQLite locale o Postgres remoto).
+        revision: Revisione target (default: ``head``).
+
+    Raises:
+        Exception: se la migrazione fallisce.
+    """
+    from alembic import command
+    from alembic.config import Config
+    from pathlib import Path
+
+    project_root = Path(__file__).resolve().parent.parent
+    ini_path = project_root / "alembic.ini"
+    cfg = Config(str(ini_path))
+    cfg.set_main_option("script_location", str(project_root / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, revision)
+
+
+def bootstrap_database(project_url: str, pat: str, db_url: str, verify: bool = True) -> dict:
+    """Esegue il bootstrap completo del database (collegamento, analisi, migrazioni).
+
+    Flusso:
+    1. Verifica la connessione al progetto Supabase tramite Management API.
+    2. Analizza lo schema del database (stato: ``empty`` / ``ready`` / ``incomplete``).
+    3. Se lo stato e' ``empty`` o ``incomplete``, applica le migrazioni (upgrade head).
+    4. Esegue una verifica finale della struttura.
+
+    Args:
+        project_url: Project URL del progetto Supabase (es. ``https://<ref>.supabase.co``).
+        pat: Personal Access Token per la Management API.
+        db_url: SQLAlchemy URL del database da gestire (SQLite locale o Postgres remoto).
+        verify: Se impostato a ``False``, disattiva la verifica SSL (proxy/firewall aziendale).
+
+    Returns:
+        Dict con lo stato del database e il flag ``migrated``.
+
+    Raises:
+        SupabaseBootstrapError: se la verifica del progetto fallisce.
+        Exception: se l'applicazione delle migrazioni fallisce.
+    """
+    verify_project_connection(project_url, pat, verify=verify)
+
+    engine = create_engine(db_url)
+    try:
+        analysis = analyze_schema(engine)
+        if analysis["status"] in ("empty", "incomplete"):
+            apply_migrations(db_url, "head")
+            final_analysis = analyze_schema(engine)
+            return {
+                "status": final_analysis["status"],
+                "existing_tables": final_analysis["existing_tables"],
+                "missing_tables": final_analysis["missing_tables"],
+                "extra_tables": final_analysis["extra_tables"],
+                "migrated": True,
+            }
+        return {
+            "status": analysis["status"],
+            "existing_tables": analysis["existing_tables"],
+            "missing_tables": analysis["missing_tables"],
+            "extra_tables": analysis["extra_tables"],
+            "migrated": False,
+        }
+    finally:
+        engine.dispose()

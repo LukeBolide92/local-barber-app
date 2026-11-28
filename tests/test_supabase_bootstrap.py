@@ -1,10 +1,18 @@
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from sqlalchemy import create_engine, text
 
 from db.database import Base
-from services.supabase_bootstrap_service import SupabaseBootstrapError, analyze_schema, stamp_schema, verify_project_connection
+from services.supabase_bootstrap_service import (
+    SupabaseBootstrapError,
+    analyze_schema,
+    apply_migrations,
+    bootstrap_database,
+    stamp_schema,
+    verify_project_connection,
+)
 from utils.supabase import extract_project_ref
 
 
@@ -118,3 +126,57 @@ class TestAnalyzeSchema:
         result = analyze_schema(engine)
         assert result["status"] == "incomplete"
         assert result["missing_tables"] == sorted(set(Base.metadata.tables.keys()) - {"clients"})
+
+
+class TestApplyMigrations:
+    def test_apply_migrations_creates_schema_on_empty_db(self):
+        url = "sqlite:////tmp/test_apply_migrations_fresh.db"
+        apply_migrations(url, "head")
+        engine = create_engine(url)
+        result = analyze_schema(engine)
+        assert result["status"] == "ready"
+        with engine.begin() as conn:
+            rows = conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
+        assert rows[0][0] == "0001_initial_schema"
+        engine.dispose()
+
+    def test_apply_migrations_idempotent_on_ready_db(self):
+        url = "sqlite:////tmp/test_apply_migrations_fresh.db"
+        apply_migrations(url, "head")
+        apply_migrations(url, "head")
+        engine = create_engine(url)
+        result = analyze_schema(engine)
+        assert result["status"] == "ready"
+        engine.dispose()
+
+
+class TestBootstrapDatabase:
+    @patch("services.supabase_bootstrap_service.verify_project_connection")
+    def test_bootstrap_database_ready_returns_not_migrated(self, mock_verify):
+        mock_verify.return_value = {"status": "ok", "project_ref": "abc123xyz"}
+        db_file = Path("/tmp/test_bootstrap_ready.db")
+        if db_file.exists():
+            db_file.unlink()
+        url = f"sqlite:///{db_file}"
+        engine = create_engine(url)
+        Base.metadata.create_all(engine)
+        engine.dispose()
+
+        result = bootstrap_database("https://abc123xyz.supabase.co", "pat-token", url)
+
+        assert result["status"] == "ready"
+        assert result["migrated"] is False
+        mock_verify.assert_called_once()
+
+    @patch("services.supabase_bootstrap_service.verify_project_connection")
+    def test_bootstrap_database_empty_applies_migrations(self, mock_verify):
+        mock_verify.return_value = {"status": "ok", "project_ref": "abc123xyz"}
+        db_file = Path("/tmp/test_bootstrap_empty_v1.db")
+        if db_file.exists():
+            db_file.unlink()
+        url = f"sqlite:///{db_file}"
+
+        result = bootstrap_database("https://abc123xyz.supabase.co", "pat-token", url)
+
+        assert result["migrated"] is True
+        assert result["status"] == "ready"
