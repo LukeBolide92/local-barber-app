@@ -12,8 +12,6 @@ from services.collaborator_service import (
     update_collaborator,
 )
 
-init_db()
-
 DAYS_OPTIONS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"]
 ROLE_OPTIONS = ["Barbiere", "Apprendista", "Barbiere capo"]
 

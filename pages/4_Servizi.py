@@ -9,8 +9,6 @@ from services.service import (
     update_service,
 )
 
-init_db()
-
 st.subheader("Servizi")
 
 tab_list, tab_new, tab_edit = st.tabs(["Elenco", "Nuovo servizio", "Modifica servizio"])

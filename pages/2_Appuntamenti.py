@@ -23,8 +23,6 @@ from services.client_service import get_clients
 from services.collaborator_service import get_collaborators
 from services.service import get_services
 
-init_db()
-
 st.subheader("Appuntamenti")
 
 try:

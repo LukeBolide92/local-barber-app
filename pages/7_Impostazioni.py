@@ -35,8 +35,6 @@ from services.supabase_bootstrap_service import SupabaseBootstrapError, verify_p
 from utils.page_header import render_page_header
 from utils.supabase import extract_project_ref
 
-init_db()
-
 st.subheader("Impostazioni")
 
 mode = get_mode()
@@ -56,6 +54,8 @@ if mode is None:
     if st.button("Conferma scelta", type="primary"):
         if set_mode(selected_mode):
             if selected_mode == "local":
+                init_db()
+            else:
                 init_db()
             st.rerun()
 else:

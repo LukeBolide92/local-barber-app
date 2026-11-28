@@ -10,8 +10,6 @@ from services.client_service import (
     update_client,
 )
 
-init_db()
-
 st.subheader("Clienti")
 
 tab_list, tab_new, tab_edit = st.tabs(["Elenco", "Nuovo cliente", "Modifica cliente"])

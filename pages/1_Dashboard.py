@@ -9,8 +9,6 @@ from services.revenue_service import (
     get_refunds,
 )
 
-init_db()
-
 st.subheader("Appuntamenti di oggi")
 
 try:

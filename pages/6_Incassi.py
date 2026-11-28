@@ -13,8 +13,6 @@ from services.revenue_service import (
 
 from utils.page_header import render_page_header
 
-init_db()
-
 st.subheader("Incassi")
 
 try:
