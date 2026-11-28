@@ -3,7 +3,7 @@
 /.idea/
 __pycache__/
 *.pyc
-old-data/barber.db
+/old-data/
 backups/
 /data/
 
