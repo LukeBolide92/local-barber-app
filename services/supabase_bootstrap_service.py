@@ -30,7 +30,7 @@ class SupabaseBootstrapError(Exception):
     """Errore durante il collegamento o il bootstrap del database Supabase."""
 
 
-def verify_project_connection(project_url: str, pat: str) -> dict:
+def verify_project_connection(project_url: str, pat: str, verify: bool = True) -> dict:
     """Verifica la connessione al progetto Supabase tramite Management API.
 
     Args:
@@ -53,7 +53,7 @@ def verify_project_connection(project_url: str, pat: str) -> dict:
     headers = {"Authorization": f"Bearer {pat}"}
     url = f"{SUPABASE_MANAGEMENT_API_URL}/v1/projects/{project_ref}"
     try:
-        response = requests.get(url, headers=headers, timeout=30)
+        response = requests.get(url, headers=headers, timeout=30, verify=verify)
     except RequestException as e:
         logger.error(f"Errore di connessione alla Management API di Supabase: {e}")
         raise SupabaseBootstrapError(f"Impossibile connettersi alla Management API di Supabase: {e}") from e

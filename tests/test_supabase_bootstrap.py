@@ -30,6 +30,17 @@ class TestVerifyProjectConnection:
         mock_get.assert_called_once()
 
     @patch("services.supabase_bootstrap_service.requests.get")
+    def test_success_passes_verify_false(self, mock_get):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_get.return_value = mock_response
+
+        result = verify_project_connection("https://abc123xyz.supabase.co", "pat-token", verify=False)
+
+        assert result["status"] == "ok"
+        assert mock_get.call_args.kwargs["verify"] is False
+
+    @patch("services.supabase_bootstrap_service.requests.get")
     def test_sends_bearer_token(self, mock_get):
         mock_response = MagicMock()
         mock_response.status_code = 200

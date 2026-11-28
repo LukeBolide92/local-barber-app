@@ -215,7 +215,7 @@ with tab_remota:
                             "Il token è stato memorizzato temporaneamente."
                         )
                         # Verifica la connessione al progetto via Management API
-                        result = verify_project_connection(project_url, pat_token)
+                        result = verify_project_connection(project_url, pat_token, verify=False)
                         st.success("Connessione al progetto Supabase verificata con successo.")
                     except CredentialStoreUnavailableError:
                         # Se il vault non è disponibile, interrompiamo senza salvare in chiaro
