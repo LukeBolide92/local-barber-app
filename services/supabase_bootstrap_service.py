@@ -224,6 +224,7 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     from pathlib import Path
     import contextlib
     import io
+    import re
 
     project_ref = extract_project_ref(project_url)
     if not project_ref:
@@ -238,6 +239,10 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     with contextlib.redirect_stdout(buffer):
         command.upgrade(cfg, "head", sql=True)
     sql = buffer.getvalue().strip()
+    sql = re.sub(r"BEGIN\s*;?\s*", "", sql, flags=re.IGNORECASE)
+    sql = re.sub(r"COMMIT\s*;?\s*", "", sql, flags=re.IGNORECASE)
+    sql = re.sub(r"RETURNING[^\n]*", "", sql, flags=re.IGNORECASE)
+    sql = sql.strip()
     if not sql:
         raise SupabaseBootstrapError("Impossibile generare la migrazione SQL.")
 
