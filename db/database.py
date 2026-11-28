@@ -111,9 +111,10 @@ def init_db():
     from alembic.config import Config
     from pathlib import Path
 
-    ini_path = Path(__file__).resolve().parent / "alembic.ini"
+    project_root = Path(__file__).resolve().parent.parent
+    ini_path = project_root / "alembic.ini"
     cfg = Config(str(ini_path))
-    cfg.set_main_option("script_location", str(Path(__file__).resolve().parent / "migrations"))
+    cfg.set_main_option("script_location", str(project_root / "migrations"))
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{DB_PATH}")
     command.upgrade(cfg, "head")
     logger.info("Database schema migrated to head.")
