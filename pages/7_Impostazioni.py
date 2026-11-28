@@ -1,8 +1,11 @@
+import logging
 import os
 import tempfile
 from pathlib import Path
 import pandas as pd
 import streamlit as st
+
+logger = logging.getLogger(__name__)
 from db.database import DB_PATH, get_session, init_db
 from services.appointment_service import get_appointments
 from services.backup_service import (
@@ -264,7 +267,8 @@ with tab_remota:
                     except SupabaseBootstrapError as e:
                         st.error(f"Verifica collegamento fallita: {e}")
                     except Exception:
-                        # Non mostrare mai il token nelle risposte all'utente
+                        # Log dell'errore per il debug (senza esporre il token nelle risposte)
+                        logger.exception("Errore imprevisto durante la gestione delle credenziali.")
                         st.error(
                             "Errore imprevisto durante la gestione delle credenziali. "
                             "Riprova."
