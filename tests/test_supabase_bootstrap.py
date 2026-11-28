@@ -1,8 +1,10 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from sqlalchemy import create_engine
 
-from services.supabase_bootstrap_service import SupabaseBootstrapError, verify_project_connection
+from db.database import Base
+from services.supabase_bootstrap_service import SupabaseBootstrapError, analyze_schema, verify_project_connection
 from utils.supabase import extract_project_ref
 
 
@@ -86,3 +88,24 @@ class TestVerifyProjectConnection:
 
         with pytest.raises(SupabaseBootstrapError):
             verify_project_connection("https://abc123xyz.supabase.co", "pat-token")
+
+
+class TestAnalyzeSchema:
+    def test_empty_database_returns_empty(self):
+        engine = create_engine("sqlite:///:memory:")
+        result = analyze_schema(engine)
+        assert result["status"] == "empty"
+        assert result["missing_tables"] == sorted(set(Base.metadata.tables.keys()))
+
+    def test_ready_database_returns_ready(self):
+        engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(engine)
+        result = analyze_schema(engine)
+        assert result["status"] == "ready"
+
+    def test_incomplete_database_returns_incomplete(self):
+        engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(engine, tables=[Base.metadata.tables["clients"]])
+        result = analyze_schema(engine)
+        assert result["status"] == "incomplete"
+        assert result["missing_tables"] == sorted(set(Base.metadata.tables.keys()) - {"clients"})

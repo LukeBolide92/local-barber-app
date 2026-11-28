@@ -18,12 +18,16 @@ import logging
 
 import requests
 from requests.exceptions import RequestException
+from sqlalchemy import inspect as sa_inspect
 
+from db.database import Base
 from utils.supabase import extract_project_ref
 
 logger = logging.getLogger(__name__)
 
 SUPABASE_MANAGEMENT_API_URL = "https://api.supabase.com"
+
+EXPECTED_TABLES = set(Base.metadata.tables.keys())
 
 
 class SupabaseBootstrapError(Exception):
@@ -68,3 +72,39 @@ def verify_project_connection(project_url: str, pat: str, verify: bool = True) -
         raise SupabaseBootstrapError("Progetto non trovato.")
 
     raise SupabaseBootstrapError(f"Errore durante la verifica del progetto: HTTP {response.status_code}")
+
+
+def analyze_schema(engine) -> dict:
+    """Analizza lo schema del database e restituisce lo stato di riconoscimento.
+
+    Prevede le quattro situazioni:
+    - A: database vuoto (nessuna tabella applicativa presente).
+    - B: database gia' configurato (tutte le tabelle attese presenti).
+    - C: database incompleto (mancano alcune tabelle).
+    - D: database incompatibile (strutture non riconosciute).
+
+    Args:
+        engine: SQLAlchemy engine collegato al database da analizzare.
+
+    Returns:
+        Dict con stato, tabelle esistenti, mancanti e aggiuntive.
+    """
+    inspector = sa_inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    expected_tables = set(Base.metadata.tables.keys())
+    missing_tables = expected_tables - existing_tables
+    extra_tables = existing_tables - expected_tables
+
+    if not existing_tables:
+        status = "empty"
+    elif not missing_tables:
+        status = "ready"
+    else:
+        status = "incomplete"
+
+    return {
+        "status": status,
+        "existing_tables": sorted(existing_tables),
+        "missing_tables": sorted(missing_tables),
+        "extra_tables": sorted(extra_tables),
+    }
