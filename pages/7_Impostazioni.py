@@ -298,6 +298,7 @@ with tab_remota:
                     migration_result = run_remote_migration_via_management_api(project_url, pat_token, verify=False)
                     st.success(f"Migrazione eseguita con successo: {migration_result.get('status')}")
                 except SupabaseBootstrapError as migration_err:
+                    logger.error(f"Esecuzione migrazione fallita: {migration_err}")
                     st.error(f"Esecuzione migrazione fallita: {migration_err}")
                 except Exception:
                     logger.exception("Errore imprevisto durante l'esecuzione della migrazione.")
