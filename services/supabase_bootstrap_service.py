@@ -242,6 +242,18 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
         raise SupabaseBootstrapError("Impossibile generare la migrazione SQL.")
 
     url = f"{SUPABASE_MANAGEMENT_API_URL}/v1/projects/{project_ref}/database/query"
+
+    # Crea lo schema ad hoc se non esiste
+    create_schema_sql = "CREATE SCHEMA IF NOT EXISTS barber_app;"
+    try:
+        schema_response = requests.post(url, headers={"Authorization": f"Bearer {pat}"}, json={"query": create_schema_sql}, timeout=120, verify=verify)
+    except RequestException as e:
+        logger.error(f"Errore di connessione durante la creazione dello schema remoto: {e}")
+        raise SupabaseBootstrapError(f"Impossibile connettersi alla Management API durante la creazione dello schema: {e}") from e
+    if schema_response.status_code not in (200, 201, 204):
+        raise SupabaseBootstrapError(f"Errore durante la creazione dello schema barber_app: HTTP {schema_response.status_code}")
+
+    # Esegue la migrazione SQL
     try:
         response = requests.post(url, headers={"Authorization": f"Bearer {pat}"}, json={"query": sql}, timeout=120, verify=verify)
     except RequestException as e:
@@ -249,7 +261,7 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
         raise SupabaseBootstrapError(f"Impossibile connettersi alla Management API durante la migrazione: {e}") from e
 
     if response.status_code in (200, 201, 204):
-        return {"status": "ok", "project_ref": project_ref, "sql_executed": True, "sql_length": len(sql)}
+        return {"status": "ok", "project_ref": project_ref, "sql_executed": True, "sql_length": len(sql), "schema": "barber_app"}
     if response.status_code == 401:
         raise SupabaseBootstrapError("PAT non valido o non autorizzato.")
     if response.status_code == 404:
