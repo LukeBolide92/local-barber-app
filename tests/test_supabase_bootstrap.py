@@ -194,7 +194,7 @@ class TestRunRemoteMigrationViaManagementApi:
 
         assert result["status"] == "ok"
         assert result["project_ref"] == "abc123xyz"
-        mock_post.assert_called_once()
+        assert mock_post.call_count == 2
 
     @patch("services.supabase_bootstrap_service.requests.post")
     def test_run_remote_migration_unauthorized(self, mock_post):
