@@ -108,3 +108,22 @@ def analyze_schema(engine) -> dict:
         "missing_tables": sorted(missing_tables),
         "extra_tables": sorted(extra_tables),
     }
+
+
+def stamp_schema(url: str, revision: str = "head") -> None:
+    """Marca il database come gia' migrato alla revisione data (one shot).
+
+    Utile per database esistenti che hanno lo schema gia' creato ma che non hanno
+    il controllo di versione di Alembic: permette di adottare il DB senza rieseguire
+    le migrazioni (comportamento equivalente a Liquibase "already applied").
+    """
+    from alembic import command
+    from alembic.config import Config
+    from pathlib import Path
+
+    project_root = Path(__file__).resolve().parent.parent
+    ini_path = project_root / "alembic.ini"
+    cfg = Config(str(ini_path))
+    cfg.set_main_option("script_location", str(project_root / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.stamp(cfg, revision)

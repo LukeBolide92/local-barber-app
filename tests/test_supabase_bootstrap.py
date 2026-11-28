@@ -1,10 +1,10 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 
 from db.database import Base
-from services.supabase_bootstrap_service import SupabaseBootstrapError, analyze_schema, verify_project_connection
+from services.supabase_bootstrap_service import SupabaseBootstrapError, analyze_schema, stamp_schema, verify_project_connection
 from utils.supabase import extract_project_ref
 
 
@@ -88,6 +88,15 @@ class TestVerifyProjectConnection:
 
         with pytest.raises(SupabaseBootstrapError):
             verify_project_connection("https://abc123xyz.supabase.co", "pat-token")
+
+
+class TestStampSchema:
+    def test_stamp_marks_db_as_head(self):
+        engine = create_engine("sqlite:////tmp/test_stamp_schema.db")
+        stamp_schema("sqlite:////tmp/test_stamp_schema.db", "head")
+        with engine.begin() as conn:
+            rows = conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
+        assert rows[0][0] == "0001_initial_schema"
 
 
 class TestAnalyzeSchema:
