@@ -6,6 +6,12 @@ import pandas as pd
 import streamlit as st
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    _log_handler = logging.StreamHandler()
+    _log_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logger.addHandler(_log_handler)
+logger.propagate = False
 from db.database import DB_PATH, get_session, init_db
 from services.appointment_service import get_appointments
 from services.backup_service import (
