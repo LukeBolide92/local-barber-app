@@ -17,6 +17,7 @@ nelle fasi successive (Riconoscimento schema, Creazione automatica, Migrazioni).
 import logging
 
 import requests
+from requests.exceptions import RequestException
 
 from utils.supabase import extract_project_ref
 
@@ -51,7 +52,11 @@ def verify_project_connection(project_url: str, pat: str) -> dict:
 
     headers = {"Authorization": f"Bearer {pat}"}
     url = f"{SUPABASE_MANAGEMENT_API_URL}/v1/projects/{project_ref}"
-    response = requests.get(url, headers=headers, timeout=30)
+    try:
+        response = requests.get(url, headers=headers, timeout=30)
+    except RequestException as e:
+        logger.error(f"Errore di connessione alla Management API di Supabase: {e}")
+        raise SupabaseBootstrapError(f"Impossibile connettersi alla Management API di Supabase: {e}") from e
 
     if response.status_code == 200:
         return {"status": "ok", "project_ref": project_ref, "project": response.json()}

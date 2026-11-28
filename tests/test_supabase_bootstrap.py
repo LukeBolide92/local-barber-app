@@ -66,3 +66,12 @@ class TestVerifyProjectConnection:
 
         with pytest.raises(SupabaseBootstrapError):
             verify_project_connection("https://abc123xyz.supabase.co", "pat-token")
+
+    @patch("services.supabase_bootstrap_service.requests.get")
+    def test_connection_error_raises_supabase_error(self, mock_get):
+        from requests.exceptions import ConnectionError as RequestsConnectionError
+
+        mock_get.side_effect = RequestsConnectionError("connection refused")
+
+        with pytest.raises(SupabaseBootstrapError):
+            verify_project_connection("https://abc123xyz.supabase.co", "pat-token")
