@@ -148,13 +148,41 @@ git commit -m "feat: fase 9 - navigazione condizionale in base alla modalita"
 **Files:**
 - Modify: `pages/7_Impostazioni.py`
 
-- [ ] **Step 1: Add intro + mode radio (modalità None)**
-- [ ] **Step 2: Add mode radio modificabile (modalità impostata)**
-- [ ] **Step 3: Wire save + migration after choice**
+- [ ] **Step 1: Import del servizio modalità**
 
-(Specifiche UI sono definite nel design doc; task viene scomposto nei passi di implementazione durante l'esecuzione.)
+Add to imports:
+```python
+from services.database_mode_service import get_mode, set_mode
+```
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 2: Blocco scelta (modalità None)**
+
+Dopo `st.subheader("Impostazioni")` e prima dei tab, aggiungere:
+```python
+mode = get_mode()
+if mode is None:
+    st.markdown("**Introduzione** – ... spiegazione gestionale ...")
+    selected_mode = st.radio("Modalità database", options=["local", "remote"])
+    if st.button("Conferma scelta", type="primary"):
+        if set_mode(selected_mode):
+            if selected_mode == "local":
+                init_db()
+            st.rerun()
+```
+
+- [ ] **Step 3: Blocco scelta (modalità impostata)**
+
+```python
+else:
+    selected_mode = st.radio("Modalità database", options=["local", "remote"])
+    if st.button("Salva modalità"):
+        if set_mode(selected_mode):
+            st.rerun()
+```
+
+- [ ] **Step 4: Verifica e commit**
+
+- [ ] **Step 5: Commit**
 
 ### Task 4: Esecuzione migrazione post-scelta
 
@@ -162,7 +190,13 @@ git commit -m "feat: fase 9 - navigazione condizionale in base alla modalita"
 - Modify: `pages/7_Impostazioni.py` (e/o servizio bootstrap)
 
 - [ ] **Step 1: Local choice → `init_db()`**
+
+Dopo `set_mode("local")`: chiamare `init_db()`.
+
 - [ ] **Step 2: Remote choice → `bootstrap_database(...)`**
+
+Dopo la conferma remota (PAT → verify → bootstrap): chiamare `bootstrap_database(project_url, pat, db_url, verify=...)` che applica le migrazioni; salvare modalità `"remote"`.
+
 - [ ] **Step 3: Commit**
 
 ### Task 5: Full test suite
