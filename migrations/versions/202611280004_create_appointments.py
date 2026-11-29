@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 # revision identifiers
 revision = "202611280004_create_appointments"
-down_revision = "202611280003_create_collaborators"
+down_revision = "202611280003_create_collaborator"
 branch_labels = None
 depends_on = None
 
@@ -33,9 +33,9 @@ def upgrade():
         sa.Column("payment_method", sa.String(length=50), nullable=True),
         sa.Column("price", sa.Float(), nullable=True),
         sa.Column("duration_minutes", sa.Integer(), nullable=True),
-        sa.ForeignKeyConstraint(["client_id"], ["clients.id"]),
-        sa.ForeignKeyConstraint(["service_id"], ["services.id"]),
-        sa.ForeignKeyConstraint(["collaborator_id"], ["collaborators.id"]),
+        sa.ForeignKeyConstraint(["client_id"], ["barber_app.clients.id"]),
+        sa.ForeignKeyConstraint(["service_id"], ["barber_app.services.id"]),
+        sa.ForeignKeyConstraint(["collaborator_id"], ["barber_app.collaborators.id"]),
         sa.PrimaryKeyConstraint("id"),
         schema=_schema,
     )

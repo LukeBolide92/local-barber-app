@@ -1,6 +1,6 @@
 """create collaborators
 
-Revision ID: 202611280003_create_collaborators
+Revision ID: 202611280003_create_collaborator
 Revises: 202611280002_create_services
 Create Date: 2026-11-28
 
@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 # revision identifiers
-revision = "202611280003_create_collaborators"
+revision = "202611280003_create_collaborator"
 down_revision = "202611280002_create_services"
 branch_labels = None
 depends_on = None
