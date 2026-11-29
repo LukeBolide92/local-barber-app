@@ -14,13 +14,21 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def _version_schema(dialect_name) -> str | None:
+    # Per PostgreSQL usa lo schema dedicato "barber_app"; per SQLite usa quello predefinito.
+    return "barber_app" if (dialect_name or "").lower() == "postgresql" else None
+
+
 def run_migrations_offline():
     url = config.get_main_option("sqlalchemy.url")
+    dialect_name = url.split("://", 1)[0] if url else None
     context.configure(
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        version_table="alembic_version",
+        version_table_schema=_version_schema(dialect_name),
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -33,7 +41,12 @@ def run_migrations_online():
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            version_table="alembic_version",
+            version_table_schema=_version_schema(connection.dialect.name),
+        )
         with context.begin_transaction():
             context.run_migrations()
 
