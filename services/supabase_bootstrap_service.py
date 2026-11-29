@@ -238,6 +238,7 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     with contextlib.redirect_stdout(buffer):
         command.upgrade(cfg, "head", sql=True)
     sql = buffer.getvalue().strip()
+    sql = sql.replace("RETURNING barber_app.alembic_version.version_num", "")
     sql = sql.strip()
     if not sql:
         raise SupabaseBootstrapError("Impossibile generare la migrazione SQL.")

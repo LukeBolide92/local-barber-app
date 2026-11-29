@@ -27,6 +27,7 @@ def run_migrations_offline():
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        transactional_ddl=False,
         version_table="alembic_version",
         version_table_schema=_version_schema(dialect_name),
     )
