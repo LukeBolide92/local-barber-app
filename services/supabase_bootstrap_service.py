@@ -234,16 +234,54 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     cfg.set_main_option("script_location", str(root / "migrations"))
     cfg.set_main_option("sqlalchemy.url", "postgresql://")
 
+    url = f"{SUPABASE_MANAGEMENT_API_URL}/v1/projects/{project_ref}/database/query"
+
+    # 1) Verifica se il database remoto ha gia' una versione di migrazione applicata
+    current_revision = None
+    try:
+        query_response = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {pat}"},
+            json={"query": "SELECT version_num FROM barber_app.alembic_version;"},
+            timeout=120,
+            verify=verify,
+        )
+    except RequestException as e:
+        logger.error(f"Errore di connessione durante la lettura della versione del database: {e}")
+        raise SupabaseBootstrapError(f"Impossibile connettersi alla Management API durante la lettura della versione: {e}") from e
+
+    if query_response.status_code in (200, 201, 204):
+        try:
+            query_data = query_response.json()
+            rows = query_data.get("rows") if isinstance(query_data, dict) else None
+            if not rows:
+                rows = query_data if isinstance(query_data, list) else []
+            versions = []
+            for row in rows:
+                if isinstance(row, dict):
+                    val = row.get("version_num") or row.get("version") or next(iter(row.values()), None)
+                elif isinstance(row, (list, tuple)) and row:
+                    val = row[0]
+                else:
+                    val = None
+                if val:
+                    versions.append(str(val))
+            if versions:
+                current_revision = versions[0]
+        except Exception:
+            current_revision = None
+
+    # 2) Se esiste una versione applicata, migra solo i successivi script
+    migration_target = f"{current_revision}:head" if current_revision else "base:head"
+
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        command.upgrade(cfg, "head", sql=True)
+        command.upgrade(cfg, migration_target, sql=True)
     sql = buffer.getvalue().strip()
     sql = sql.replace("RETURNING barber_app.alembic_version.version_num", "")
     sql = sql.strip()
     if not sql:
         raise SupabaseBootstrapError("Impossibile generare la migrazione SQL.")
-
-    url = f"{SUPABASE_MANAGEMENT_API_URL}/v1/projects/{project_ref}/database/query"
 
     # Crea lo schema ad hoc se non esiste
     create_schema_sql = "CREATE SCHEMA IF NOT EXISTS barber_app;"
