@@ -101,11 +101,14 @@ class TestVerifyProjectConnection:
 
 class TestStampSchema:
     def test_stamp_marks_db_as_head(self):
-        engine = create_engine("sqlite:////tmp/test_stamp_schema.db")
-        stamp_schema("sqlite:////tmp/test_stamp_schema.db", "head")
+        db_file = Path("/tmp/test_stamp_schema.db")
+        if db_file.exists():
+            db_file.unlink()
+        engine = create_engine(f"sqlite:///{db_file}")
+        stamp_schema(f"sqlite:///{db_file}", "head")
         with engine.begin() as conn:
             rows = conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
-        assert rows[0][0] == "0001_initial_schema"
+        assert rows[0][0] == "202611280004_create_appointments"
 
 
 class TestAnalyzeSchema:
@@ -131,18 +134,24 @@ class TestAnalyzeSchema:
 
 class TestApplyMigrations:
     def test_apply_migrations_creates_schema_on_empty_db(self):
-        url = "sqlite:////tmp/test_apply_migrations_fresh.db"
+        db_file = Path("/tmp/test_apply_migrations_fresh.db")
+        if db_file.exists():
+            db_file.unlink()
+        url = f"sqlite:///{db_file}"
         apply_migrations(url, "head")
         engine = create_engine(url)
         result = analyze_schema(engine)
         assert result["status"] == "ready"
         with engine.begin() as conn:
             rows = conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
-        assert rows[0][0] == "0001_initial_schema"
+        assert rows[0][0] == "202611280004_create_appointments"
         engine.dispose()
 
     def test_apply_migrations_idempotent_on_ready_db(self):
-        url = "sqlite:////tmp/test_apply_migrations_fresh.db"
+        db_file = Path("/tmp/test_apply_migrations_fresh.db")
+        if db_file.exists():
+            db_file.unlink()
+        url = f"sqlite:///{db_file}"
         apply_migrations(url, "head")
         apply_migrations(url, "head")
         engine = create_engine(url)
