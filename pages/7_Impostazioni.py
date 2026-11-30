@@ -361,7 +361,6 @@ def expand_already_have_supabase():
                             store_pat(project_ref, pat_token)
                             st.session_state["supabase_credentials_saved"] = True
                             st.session_state["supabase_saved_project_ref"] = project_ref
-                            st.rerun()
                         except CredentialStoreUnavailableError:
                             # Se il vault non è disponibile, interrompiiamo senza salvare in chiaro
                             st.error(
