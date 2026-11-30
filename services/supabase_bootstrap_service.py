@@ -208,6 +208,15 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     Genera il SQL della migrazione in modalita' offline tramite Alembic e lo invia
     all'endpoint SQL della Management API di Supabase usando il PAT.
 
+    Flusso:
+    1. Verifica se lo schema `barber_app` esiste (se no -> lo crea).
+    2. Verifica se la tabella `alembic_version` esiste e legge l'ultima versione.
+    3. Determina il target di migrazione:
+       - Nessuna versione / tabella assente -> `base:head` (tutte le migrazioni).
+       - Versione presente -> `<version>:head` (solo successive).
+    4. Genera SQL pulito (no CREATE TABLE alembic_version, no RETURNING).
+    5. Esegue schema + migrazione via Management API.
+
     Args:
         project_url: Project URL del progetto (es. ``https://<ref>.supabase.co``).
         pat: Personal Access Token per la Management API.
@@ -236,7 +245,11 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
 
     url = f"{SUPABASE_MANAGEMENT_API_URL}/v1/projects/{project_ref}/database/query"
 
-    # 1) Verifica se il database remoto ha gia' una versione di migrazione applicata
+    create_schema_if_not_exists(pat, url, verify)
+
+    create_alembic_version_if_not_exist(pat, url, verify)
+
+    # 2) Verifica se la tabella alembic_version esiste e legge la versione
     current_revision = None
     try:
         query_response = requests.post(
@@ -270,28 +283,45 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
                 current_revision = versions[0]
         except Exception:
             current_revision = None
+    else:
+        current_revision = None
 
-    # 2) Se esiste una versione applicata, migra solo i successivi script
+    # 3) Determina target migrazione
+    # - Nessuna versione -> base:head (tutte le migrazioni)
+    # - Versione presente -> <version>:head (solo successive, scarta la versione e precedenti)
     migration_target = f"{current_revision}:head" if current_revision else "base:head"
 
+    # 4) Genera SQL in modalita' offline
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         command.upgrade(cfg, migration_target, sql=True)
     sql = buffer.getvalue().strip()
+
+    # 5) Pulizia SQL: rimuovi CREATE TABLE alembic_version (già creato sopra se necessario) e RETURNING
+    # - Rimuovi statement CREATE TABLE barber_app.alembic_version (table creata in modo condizionale al punto 2b)
+    import re
+    sql = re.sub(r"CREATE TABLE barber_app\.alembic_version \([^;]*\);\s*", "", sql, flags=re.IGNORECASE | re.DOTALL)
+    # - Rimuovi RETURNING barber_app.alembic_version.version_num
     sql = sql.replace("RETURNING barber_app.alembic_version.version_num", "")
     sql = sql.strip()
-    if not sql:
-        raise SupabaseBootstrapError("Impossibile generare la migrazione SQL.")
 
-    # Crea lo schema ad hoc se non esiste
-    create_schema_sql = "CREATE SCHEMA IF NOT EXISTS barber_app;"
+    if not sql:
+        return {"status": "ok", "project_ref": project_ref, "sql_executed": True, "sql_length": len(sql), "schema": "barber_app"}
+
+    # 6) Esegue la migrazione SQL
     try:
-        schema_response = requests.post(url, headers={"Authorization": f"Bearer {pat}"}, json={"query": create_schema_sql}, timeout=120, verify=verify)
+        response = requests.post(url, headers={"Authorization": f"Bearer {pat}"}, json={"query": sql}, timeout=120, verify=verify)
     except RequestException as e:
-        logger.error(f"Errore di connessione durante la creazione dello schema remoto: {e}")
-        raise SupabaseBootstrapError(f"Impossibile connettersi alla Management API durante la creazione dello schema: {e}") from e
-    if schema_response.status_code not in (200, 201, 204):
-        raise SupabaseBootstrapError(f"Errore durante la creazione dello schema barber_app: HTTP {schema_response.status_code}")
+        logger.error(f"Errore di connessione durante la migrazione remota: {e}")
+        raise SupabaseBootstrapError(f"Impossibile connettersi alla Management API durante la migrazione: {e}") from e
+
+    if response.status_code in (200, 201, 204):
+        return {"status": "ok", "project_ref": project_ref, "sql_executed": True, "sql_length": len(sql), "schema": "barber_app"}
+    if response.status_code == 401:
+        raise SupabaseBootstrapError("PAT non valido o non autorizzato.")
+    if response.status_code == 404:
+        raise SupabaseBootstrapError("Progetto non trovato.")
+    raise SupabaseBootstrapError(f"Errore durante l'esecuzione della migrazione: HTTP {response.status_code}")
 
     # Esegue la migrazione SQL
     try:
@@ -307,3 +337,42 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     if response.status_code == 404:
         raise SupabaseBootstrapError("Progetto non trovato.")
     raise SupabaseBootstrapError(f"Errore durante l'esecuzione della migrazione: HTTP {response.status_code}")
+
+
+def create_schema_if_not_exists(pat: str, url: str, verify: bool):
+    create_schema_sql = "CREATE SCHEMA IF NOT EXISTS barber_app;"
+    try:
+        schema_response = requests.post(url, headers={"Authorization": f"Bearer {pat}"},
+                                        json={"query": create_schema_sql}, timeout=120, verify=verify)
+    except RequestException as e:
+        logger.error(f"Errore di connessione durante la creazione dello schema remoto: {e}")
+        raise SupabaseBootstrapError(
+            f"Impossibile connettersi alla Management API durante la creazione dello schema: {e}") from e
+    if schema_response.status_code not in (200, 201, 204):
+        raise SupabaseBootstrapError(
+            f"Errore durante la creazione dello schema barber_app: HTTP {schema_response.status_code}")
+
+
+def create_alembic_version_if_not_exist(pat: str, url: str, verify: bool):
+    create_version_table_sql = (
+        "CREATE TABLE IF NOT EXISTS barber_app.alembic_version ("
+        "version_num VARCHAR(32) NOT NULL,"
+        " CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)"
+        ");"
+    )
+    try:
+        version_table_response = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {pat}"},
+            json={"query": create_version_table_sql},
+            timeout=120,
+            verify=verify,
+        )
+    except RequestException as e:
+        logger.error(f"Errore di connessione durante la creazione della tabella alembic_version: {e}")
+        raise SupabaseBootstrapError(
+            f"Impossibile connettersi alla Management API durante la creazione della tabella alembic_version: {e}") from e
+    if version_table_response.status_code not in (200, 201, 204):
+        raise SupabaseBootstrapError(
+            f"Errore durante la creazione della tabella barber_app.alembic_version: HTTP {version_table_response.status_code}"
+        )
