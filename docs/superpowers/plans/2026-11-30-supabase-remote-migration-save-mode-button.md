@@ -12,7 +12,7 @@ nella pagina `pages/7_Impostazioni.py` (ramo in cui la modalità è già imposta
 - Alla pressione, se la modalità selezionata è `"remote"`, verificare che esistano credenziali
   Supabase salvate (project_url + PAT).
 - Se le credenziali sono salvate → lanciare `run_remote_migration_via_management_api`.
-- Se non lo sono → comportamento invariato (solo salvataggio modalità).
+- Se non lo sono → lanciare un errore "Mancano le credenziali supabase" e non salvare la modalità
 
 ## Requisiti / vincoli
 
@@ -33,11 +33,13 @@ nella pagina `pages/7_Impostazioni.py` (ramo in cui la modalità è già imposta
 
 - Pulsante esistente riusato (nessun nuovo pulsante creato).
 - Premendo "Salva modalità" con modalità remota + credenziali salvate → migrazione lanciata.
+- Se mancano le credenziali → errore "Mancano le credenziali supabase" e non si salva la modalità.
 - Suite verde.
 
 ## Esito (esecuzione corrente)
 
 - Piano redatto e implementato.
 - Gestore pulsante "Salva modalità" esteso: se modalità remota + credenziali salvate → lancia migrazione.
+- Se mancano le credenziali → errore "Mancano le credenziali supabase" e non si salva la modalità.
 - Suite: **98 passed**.
-- Commit: `02a5f9f`.
+- Commit: `4271899`.
