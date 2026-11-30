@@ -37,4 +37,7 @@ nella pagina `pages/7_Impostazioni.py` (ramo in cui la modalità è già imposta
 
 ## Esito (esecuzione corrente)
 
-- Piano redatto; implementazione in corso.
+- Piano redatto e implementato.
+- Gestore pulsante "Salva modalità" esteso: se modalità remota + credenziali salvate → lancia migrazione.
+- Suite: **98 passed**.
+- Commit: `02a5f9f`.
