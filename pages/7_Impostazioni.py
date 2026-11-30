@@ -246,8 +246,12 @@ with tab_remota:
         except Exception:
             saved_refs = []
 
-        if saved_refs:
-            project_ref = saved_refs[-1]
+        saved_ref = st.session_state.get("supabase_saved_project_ref") if st.session_state.get("supabase_credentials_saved") else None
+        if not saved_ref and saved_refs:
+            saved_ref = saved_refs[-1]
+
+        if saved_ref:
+            project_ref = saved_ref
             st.caption(f"**Project Reference ID:** {project_ref}")
             st.success(f"Credenziali già salvate per il progetto: {project_ref}")
             confirm_remove = st.checkbox(
@@ -257,6 +261,8 @@ with tab_remota:
             if st.button("Rimuovi credenziali salvate", disabled=not confirm_remove):
                 delete_pat(project_ref)
                 st.success("Credenziali (PAT) cancellate dal vault.")
+                st.session_state["supabase_credentials_saved"] = False
+                st.session_state["supabase_saved_project_ref"] = None
                 st.rerun()
         else:
             project_url = st.text_input("Project URL", placeholder="https://xxxxx.supabase.co")
@@ -304,6 +310,8 @@ with tab_remota:
                             # Verifica la connessione al progetto via Management API
                             result = verify_project_connection(project_url, pat_token, verify=False)
                             st.success("Connessione al progetto Supabase verificata con successo.")
+                            st.session_state["supabase_credentials_saved"] = True
+                            st.session_state["supabase_saved_project_ref"] = project_ref
                         except CredentialStoreUnavailableError:
                             # Se il vault non è disponibile, interrompiiamo senza salvare in chiaro
                             st.error(
