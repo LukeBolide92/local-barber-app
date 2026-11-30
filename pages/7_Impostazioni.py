@@ -28,7 +28,6 @@ from services.supabase_credential_service import (
     CredentialStoreUnavailableError,
     delete_pat,
     has_pat,
-    read_pat,
     store_pat,
 )
 from services.database_mode_service import get_mode, set_mode
@@ -246,6 +245,13 @@ with tab_remota:
         project_ref = extract_project_ref(project_url) if project_url else None
         if project_ref:
             st.caption(f"**Project Reference ID:** {project_ref}")
+            try:
+                if has_pat(project_ref):
+                    st.success(f"Credenziali già salvate per il progetto: {project_ref}")
+                else:
+                    st.info(f"Nessuna credenziale salvata per il progetto: {project_ref}.")
+            except Exception:
+                st.info("Impossibile verificare lo stato delle credenziali salvate.")
 
         if st.button("Verifica e configura", type="primary"):
             if not project_url or not pat_token:
@@ -266,7 +272,6 @@ with tab_remota:
                         # Verifica la connessione al progetto via Management API
                         result = verify_project_connection(project_url, pat_token, verify=False)
                         st.success("Connessione al progetto Supabase verificata con successo.")
-                        st.session_state["supabase_migration_available"] = True
                     except CredentialStoreUnavailableError:
                         # Se il vault non è disponibile, interrompiamo senza salvare in chiaro
                         st.error(
@@ -294,39 +299,7 @@ with tab_remota:
                                 st.success("Credenziali (PAT) cancellate dal vault.")
                                 st.rerun()
 
-        migration_credentials_available = False
-        if project_ref:
-            try:
-                migration_credentials_available = has_pat(project_ref)
-            except CredentialStoreUnavailableError:
-                migration_credentials_available = False
-            except Exception:
-                migration_credentials_available = False
 
-        if st.session_state.get("supabase_migration_available"):
-            if st.button("Lancia la migrazione", type="secondary", disabled=not migration_credentials_available):
-                try:
-                    # Recupera il PAT dal vault keyring (sicuro) per la migrazione
-                    migration_pat = read_pat(project_ref) if project_ref else None
-                    if not migration_pat:
-                        st.warning(
-                            "Nessuna credenziale salvata trovata nel vault. "
-                            "Eseguire la procedura di verifica e configurazione per salvare il PAT."
-                        )
-                    else:
-                        migration_result = run_remote_migration_via_management_api(project_url, migration_pat, verify=False)
-                        st.success(f"Migrazione eseguita con successo: {migration_result.get('status')}")
-                except CredentialStoreUnavailableError:
-                    st.error(
-                        "Impossibile leggere le credenziali: sistema di protezione credenziali non disponibile. "
-                        "Interrompo la procedura senza utilizzare il token in chiaro."
-                    )
-                except SupabaseBootstrapError as migration_err:
-                    logger.error(f"Esecuzione migrazione fallita: {migration_err}")
-                    st.error(f"Esecuzione migrazione fallita: {migration_err}")
-                except Exception:
-                    logger.exception("Errore imprevisto durante l'esecuzione della migrazione.")
-                    st.error("Errore imprevisto durante l'esecuzione della migrazione. Riprova.")
 
 # st.markdown("---")
 render_page_header("Informazioni")
