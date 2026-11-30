@@ -97,6 +97,7 @@ else:
                     credentials_ready = False
 
             if not credentials_ready:
+                can_save_mode = False
                 mostra_error_credenziali_mancano()
             else:
                 project_url = f"https://{saved_ref}.supabase.co"
