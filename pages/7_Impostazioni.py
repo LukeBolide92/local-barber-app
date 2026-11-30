@@ -29,6 +29,7 @@ from services.supabase_credential_service import (
     delete_pat,
     has_pat,
     list_saved_project_refs,
+    read_pat,
     store_pat,
 )
 from services.database_mode_service import get_mode, set_mode
@@ -68,6 +69,30 @@ else:
         key="database_mode_radio",
     )
     if st.button("Salva modalità", type="secondary"):
+        if selected_mode == "remote":
+            saved_refs: list = []
+            try:
+                saved_refs = list_saved_project_refs()
+            except Exception:
+                saved_refs = []
+
+            saved_ref = st.session_state.get("supabase_saved_project_ref") if st.session_state.get(
+                "supabase_credentials_saved") else None
+            if not saved_ref and saved_refs:
+                saved_ref = saved_refs[-1]
+
+            if saved_ref:
+                try:
+                    pat = read_pat(saved_ref)
+                    if pat:
+                        project_url = f"https://{saved_ref}.supabase.co"
+                        result = run_remote_migration_via_management_api(project_url, pat, verify=False)
+                        st.success("Migrazione remota eseguita con successo.")
+                except CredentialStoreUnavailableError:
+                    st.error("Impossibile leggere le credenziali salvate: sistema di protezione credenziali non disponibile.")
+                except SupabaseBootstrapError as e:
+                    st.error(f"Errore durante la migrazione remota: {e}")
+
         if set_mode(selected_mode):
             if selected_mode == "local":
                 init_db()
