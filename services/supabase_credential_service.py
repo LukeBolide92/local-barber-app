@@ -10,7 +10,9 @@ vault delle credenziali del sistema operativo (Windows Credential Manager tramit
 - Alla fine della configurazione il PAT viene cancellato dal vault.
 """
 
+import json
 import logging
+from pathlib import Path
 from typing import Optional
 
 import keyring
@@ -19,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 SUPABASE_KEYRING_SERVICE = "PrivateBarberManager"
 _PAT_USERNAME_PREFIX = "supabase-pat"
+_REGISTRY_FILE_NAME = "supabase_credential_registry.json"
+_APP_ROOT = Path(__file__).resolve().parent.parent
 
 
 class CredentialStoreUnavailableError(RuntimeError):
@@ -57,6 +61,51 @@ def _pat_username(project_ref: Optional[str]) -> str:
     return _PAT_USERNAME_PREFIX
 
 
+def _registry_path() -> Path:
+    return _APP_ROOT / "data" / _REGISTRY_FILE_NAME
+
+
+def _read_saved_refs() -> list:
+    path = _registry_path()
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        refs = data.get("project_refs", []) if isinstance(data, dict) else []
+        if not isinstance(refs, list):
+            return []
+        return [r for r in refs if isinstance(r, str) and r]
+    except Exception:
+        return []
+
+
+def _write_saved_refs(refs: list) -> None:
+    path = _registry_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"project_refs": refs}), encoding="utf-8")
+    except Exception:
+        logger.warning("Impossibile aggiornare il registro credenziali.")
+
+
+def list_saved_project_refs() -> list:
+    """Restituisce i project ref per cui e' salvato un PAT."""
+    return _read_saved_refs()
+
+
+def _register_saved_ref(project_ref: str) -> None:
+    refs = _read_saved_refs()
+    if project_ref in refs:
+        return
+    refs.append(project_ref)
+    _write_saved_refs(refs)
+
+
+def _unregister_saved_ref(project_ref: str) -> None:
+    refs = [r for r in _read_saved_refs() if r != project_ref]
+    _write_saved_refs(refs)
+
+
 def store_pat(project_ref: str, pat: str) -> None:
     """Memorizza il PAT nel Credential Manager associato al progetto.
 
@@ -69,6 +118,7 @@ def store_pat(project_ref: str, pat: str) -> None:
     """
     _require_available()
     keyring.set_password(SUPABASE_KEYRING_SERVICE, _pat_username(project_ref), pat)
+    _register_saved_ref(project_ref)
 
 
 def read_pat(project_ref: str) -> Optional[str]:
@@ -102,6 +152,7 @@ def delete_pat(project_ref: str) -> None:
     except Exception:
         # Se la credenziale non esiste, non c'e' nulla da cancellare.
         pass
+    _unregister_saved_ref(project_ref)
 
 
 def purge_all_pats() -> None:

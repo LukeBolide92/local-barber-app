@@ -6,6 +6,7 @@ from services.supabase_credential_service import (
     credential_store_available,
     delete_pat,
     has_pat,
+    list_saved_project_refs,
     read_pat,
     store_pat,
 )
@@ -73,3 +74,26 @@ def test_store_pat_raises_when_keyring_unavailable(monkeypatch):
     monkeypatch.setattr(mod.keyring, "get_keyring", lambda: None)
     with pytest.raises(CredentialStoreUnavailableError):
         store_pat("project-123", "secret")
+
+
+def test_store_pat_registers_project_ref(fake_keyring, tmp_path, monkeypatch):
+    import services.supabase_credential_service as mod
+    monkeypatch.setattr(mod, "_registry_path", lambda: tmp_path / "supabase_credential_registry.json")
+    store_pat("project-123", "pw")
+    assert list_saved_project_refs() == ["project-123"]
+
+
+def test_store_pat_does_not_duplicate_registered_ref(fake_keyring, tmp_path, monkeypatch):
+    import services.supabase_credential_service as mod
+    monkeypatch.setattr(mod, "_registry_path", lambda: tmp_path / "supabase_credential_registry.json")
+    store_pat("project-123", "pw")
+    store_pat("project-123", "pw2")
+    assert list_saved_project_refs() == ["project-123"]
+
+
+def test_delete_pat_unregisters_project_ref(fake_keyring, tmp_path, monkeypatch):
+    import services.supabase_credential_service as mod
+    monkeypatch.setattr(mod, "_registry_path", lambda: tmp_path / "supabase_credential_registry.json")
+    store_pat("project-123", "pw")
+    delete_pat("project-123")
+    assert list_saved_project_refs() == []

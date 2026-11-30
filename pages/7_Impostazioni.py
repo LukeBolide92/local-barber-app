@@ -28,6 +28,7 @@ from services.supabase_credential_service import (
     CredentialStoreUnavailableError,
     delete_pat,
     has_pat,
+    list_saved_project_refs,
     store_pat,
 )
 from services.database_mode_service import get_mode, set_mode
@@ -239,66 +240,77 @@ with tab_remota:
     with st.expander("Ho già un progetto Supabase"):
         st.caption("Inserisci direttamente i parametri richiesti per il collegamento.")
 
-        project_url = st.text_input("Project URL", placeholder="https://xxxxx.supabase.co")
-        pat_token = st.text_input("Personal Access Token (PAT)", type="password", placeholder="Token di accesso...")
+        saved_refs: list = []
+        try:
+            saved_refs = list_saved_project_refs()
+        except Exception:
+            saved_refs = []
 
-        project_ref = extract_project_ref(project_url) if project_url else None
-        if project_ref:
+        if saved_refs:
+            project_ref = saved_refs[-1]
             st.caption(f"**Project Reference ID:** {project_ref}")
-            try:
-                credentials_saved = has_pat(project_ref)
-            except Exception:
-                credentials_saved = None
+            st.success(f"Credenziali già salvate per il progetto: {project_ref}")
+            confirm_remove = st.checkbox(
+                "Confermo di voler rimuovere le credenziali salvate",
+                key="confirm_remove_pat",
+            )
+            if st.button("Rimuovi credenziali salvate", disabled=not confirm_remove):
+                delete_pat(project_ref)
+                st.success("Credenziali (PAT) cancellate dal vault.")
+                st.rerun()
+        else:
+            project_url = st.text_input("Project URL", placeholder="https://xxxxx.supabase.co")
+            pat_token = st.text_input("Personal Access Token (PAT)", type="password", placeholder="Token di accesso...")
 
-            if credentials_saved:
-                st.success(f"Credenziali già salvate per il progetto: {project_ref}")
-                confirm_remove = st.checkbox(
-                    "Confermo di voler rimuovere le credenziali salvate",
-                    key="confirm_remove_pat",
-                )
-                if st.button("Rimuovi credenziali salvate", disabled=not confirm_remove):
-                    delete_pat(project_ref)
-                    st.success("Credenziali (PAT) cancellate dal vault.")
-                    st.rerun()
-            elif credentials_saved is False:
-                st.info(f"Nessuna credenziale salvata per il progetto: {project_ref}.")
-            else:
-                st.info("Impossibile verificare lo stato delle credenziali salvate.")
+            project_ref = extract_project_ref(project_url) if project_url else None
+            if project_ref:
+                st.caption(f"**Project Reference ID:** {project_ref}")
+                try:
+                    credentials_saved = has_pat(project_ref)
+                except Exception:
+                    credentials_saved = None
 
-        if st.button("Verifica e configura", type="primary"):
-            if not project_url or not pat_token:
-                st.warning("Inserisci sia il Project URL sia il Personal Access Token (PAT) per proseguire.")
-            else:
-                project_ref = extract_project_ref(project_url)
-                if not project_ref:
-                    st.error("Impossibile estrarre il Project Reference ID dall'URL. Verifica che l'URL sia corretto.")
+                if credentials_saved:
+                    st.success(f"Credenziali già salvate per il progetto: {project_ref}")
+                elif credentials_saved is False:
+                    st.info(f"Nessuna credenziale salvata per il progetto: {project_ref}.")
                 else:
-                    try:
-                        # Salva il PAT nel Credential Manager (vault sicuro)
-                        store_pat(project_ref, pat_token)
-                        st.success("PAT salvato in modo sicuro. Avvio procedura di verifica...")
-                        st.info(
-                            f"Project Reference ID rilevato: {project_ref}. "
-                            "Il token è stato memorizzato temporaneamente."
-                        )
-                        # Verifica la connessione al progetto via Management API
-                        result = verify_project_connection(project_url, pat_token, verify=False)
-                        st.success("Connessione al progetto Supabase verificata con successo.")
-                    except CredentialStoreUnavailableError:
-                        # Se il vault non è disponibile, interrompiamo senza salvare in chiaro
-                        st.error(
-                            "Impossibile salvare le credenziali: sistema di protezione credenziali non disponibile. "
-                            "Immettere i dati di nuovo se si riprova."
-                        )
-                    except SupabaseBootstrapError as e:
-                        st.error(f"Verifica collegamento fallita: {e}")
-                    except Exception as ex:
-                        # Log dell'errore per il debug (senza esporre il token nelle risposte)
-                        logger.exception("Errore imprevisto durante la gestione delle credenziali.")
-                        st.error(
-                            "Errore imprevisto durante la gestione delle credenziali. "
-                            "Riprova."
-                        )
+                    st.info("Impossibile verificare lo stato delle credenziali salvate.")
+
+            if st.button("Verifica e configura", type="primary"):
+                if not project_url or not pat_token:
+                    st.warning("Inserisci sia il Project URL sia il Personal Access Token (PAT) per proseguire.")
+                else:
+                    project_ref = extract_project_ref(project_url)
+                    if not project_ref:
+                        st.error("Impossibile estrarre il Project Reference ID dall'URL. Verifica che l'URL sia corretto.")
+                    else:
+                        try:
+                            # Salva il PAT nel Credential Manager (vault sicuro)
+                            store_pat(project_ref, pat_token)
+                            st.success("PAT salvato in modo sicuro. Avvio procedura di verifica...")
+                            st.info(
+                                f"Project Reference ID rilevato: {project_ref}. "
+                                "Il token è stato memorizzato temporaneamente."
+                            )
+                            # Verifica la connessione al progetto via Management API
+                            result = verify_project_connection(project_url, pat_token, verify=False)
+                            st.success("Connessione al progetto Supabase verificata con successo.")
+                        except CredentialStoreUnavailableError:
+                            # Se il vault non è disponibile, interrompiiamo senza salvare in chiaro
+                            st.error(
+                                "Impossibile salvare le credenziali: sistema di protezione credenziali non disponibile. "
+                                "Immettere i dati di nuovo se si riprova."
+                            )
+                        except SupabaseBootstrapError as e:
+                            st.error(f"Verifica collegamento fallita: {e}")
+                        except Exception as ex:
+                            # Log dell'errore per il debug (senza esporre il token nelle risposte)
+                            logger.exception("Errore imprevisto durante la gestione delle credenziali.")
+                            st.error(
+                                "Errore imprevisto durante la gestione delle credenziali. "
+                                "Riprova."
+                            )
 
 # st.markdown("---")
 render_page_header("Informazioni")
