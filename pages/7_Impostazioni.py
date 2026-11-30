@@ -2,6 +2,7 @@ import logging
 import os
 import tempfile
 from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
@@ -39,13 +40,61 @@ from utils.page_header import render_page_header
 from utils.supabase import extract_project_ref
 
 @st.dialog("Mancano le credenziali supabase")
-def mostra_error_credenziali_mancano():
+def show_credential_error():
     st.error("Mancano le credenziali supabase")
+
+@st.dialog("Database remoto configurato")
+def show_succesfull_migration():
+    st.success("Supabase configurato correttamente")
+
+@st.dialog("Connessione riuscita")
+def show_remote_db_connected():
+    st.success("Salva la modalità remota in alto per utilizzare le credenziali del database remoto")
 
 
 st.subheader("Impostazioni")
 
 mode = get_mode()
+
+def set_local_remote_mode():
+    save_mode: bool = True
+    if selected_mode == "remote":
+        saved_refs: list
+        try:
+            saved_refs = list_saved_project_refs()
+        except Exception:
+            saved_refs = []
+
+        saved_ref = st.session_state.get("supabase_saved_project_ref") if st.session_state.get(
+            "supabase_credentials_saved") else None
+        if not saved_ref and saved_refs:
+            saved_ref = saved_refs[-1]
+
+        credentials_ready = False
+        if saved_ref:
+            try:
+                pat = read_pat(saved_ref)
+                if pat:
+                    credentials_ready = True
+            except Exception:
+                credentials_ready = False
+
+        if not credentials_ready:
+            save_mode = False
+            show_credential_error()
+        else:
+            project_url = f"https://{saved_ref}.supabase.co"
+            try:
+                run_remote_migration_via_management_api(project_url, pat, verify=False)
+                show_succesfull_migration()
+            except SupabaseBootstrapError as e:
+                st.error(f"Errore durante la migrazione remota: {e}")
+
+    elif selected_mode == 'local':
+        show_succesfull_migration()
+
+    return save_mode
+
 
 if mode is None:
     st.markdown("### Introduzione")
@@ -75,43 +124,11 @@ else:
     )
     if st.button("Salva modalità", type="secondary"):
         can_save_mode = True
-        if selected_mode == "remote":
-            saved_refs: list = []
-            try:
-                saved_refs = list_saved_project_refs()
-            except Exception:
-                saved_refs = []
-
-            saved_ref = st.session_state.get("supabase_saved_project_ref") if st.session_state.get(
-                "supabase_credentials_saved") else None
-            if not saved_ref and saved_refs:
-                saved_ref = saved_refs[-1]
-
-            credentials_ready = False
-            if saved_ref:
-                try:
-                    pat = read_pat(saved_ref)
-                    if pat:
-                        credentials_ready = True
-                except Exception:
-                    credentials_ready = False
-
-            if not credentials_ready:
-                can_save_mode = False
-                mostra_error_credenziali_mancano()
-            else:
-                project_url = f"https://{saved_ref}.supabase.co"
-                try:
-                    result = run_remote_migration_via_management_api(project_url, pat, verify=False)
-                    st.success("Migrazione remota eseguita con successo.")
-                except SupabaseBootstrapError as e:
-                    st.error(f"Errore durante la migrazione remota: {e}")
+        can_save_mode = set_local_remote_mode()
 
         if can_save_mode:
-            if set_mode(selected_mode):
-                if selected_mode == "local":
-                    init_db()
-                st.rerun()
+            set_mode(selected_mode)
+            st.rerun()
 
 def configure_new_supabase():
     with st.expander("Crea un progetto Supabase"):
@@ -131,6 +148,9 @@ def configure_new_supabase():
 
         st.markdown("**5 – Collegamento**")
         st.write("Inserisci Project URL e PAT, poi premi il pulsante **'Verifica e configura'**.")
+
+        st.markdown("**6 – Salva la modalità remota**")
+        st.write("Una volta che la connessione è andata a buon fine, salva la modalità remota per collegare l'applicativo al database remoto.")
 
 tab_locale, tab_remota = st.tabs(["Database locale", "Database remoto"])
 
@@ -337,6 +357,7 @@ def expand_already_have_supabase():
                             # Salva il PAT nel Credential Manager (vault sicuro)
                             verify_project_connection(project_url, pat_token, verify=False)
                             st.success("Connessione al progetto Supabase verificata con successo.")
+                            show_remote_db_connected()
                             store_pat(project_ref, pat_token)
                             st.session_state["supabase_credentials_saved"] = True
                             st.session_state["supabase_saved_project_ref"] = project_ref
