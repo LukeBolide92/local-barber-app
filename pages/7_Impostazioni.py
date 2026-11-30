@@ -69,6 +69,7 @@ else:
         key="database_mode_radio",
     )
     if st.button("Salva modalità", type="secondary"):
+        can_save_mode = True
         if selected_mode == "remote":
             saved_refs: list = []
             try:
@@ -81,22 +82,30 @@ else:
             if not saved_ref and saved_refs:
                 saved_ref = saved_refs[-1]
 
+            credentials_ready = False
             if saved_ref:
                 try:
                     pat = read_pat(saved_ref)
                     if pat:
-                        project_url = f"https://{saved_ref}.supabase.co"
-                        result = run_remote_migration_via_management_api(project_url, pat, verify=False)
-                        st.success("Migrazione remota eseguita con successo.")
-                except CredentialStoreUnavailableError:
-                    st.error("Impossibile leggere le credenziali salvate: sistema di protezione credenziali non disponibile.")
+                        credentials_ready = True
+                except Exception:
+                    credentials_ready = False
+
+            if not credentials_ready:
+                st.error("Mancano le credenziali supabase")
+            else:
+                project_url = f"https://{saved_ref}.supabase.co"
+                try:
+                    result = run_remote_migration_via_management_api(project_url, pat, verify=False)
+                    st.success("Migrazione remota eseguita con successo.")
                 except SupabaseBootstrapError as e:
                     st.error(f"Errore durante la migrazione remota: {e}")
 
-        if set_mode(selected_mode):
-            if selected_mode == "local":
-                init_db()
-            st.rerun()
+        if can_save_mode:
+            if set_mode(selected_mode):
+                if selected_mode == "local":
+                    init_db()
+                st.rerun()
 
 def configure_new_supabase():
     with st.expander("Crea un progetto Supabase"):
