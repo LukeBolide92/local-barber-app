@@ -272,6 +272,14 @@ with tab_remota:
 
                 if credentials_saved:
                     st.success(f"Credenziali già salvate per il progetto: {project_ref}")
+                    confirm_remove = st.checkbox(
+                        "Confermo di voler rimuovere le credenziali salvate",
+                        key="confirm_remove_pat",
+                    )
+                    if st.button("Rimuovi credenziali salvate", disabled=not confirm_remove):
+                        delete_pat(project_ref)
+                        st.success("Credenziali (PAT) cancellate dal vault.")
+                        st.rerun()
                 elif credentials_saved is False:
                     st.info(f"Nessuna credenziale salvata per il progetto: {project_ref}.")
                 else:
