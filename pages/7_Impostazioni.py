@@ -227,16 +227,8 @@ with tab_locale:
                     if tmp_path and tmp_path.exists():
                         tmp_path.unlink()
 
-with tab_remota:
-    st.info("Configura il tuo **supabase remoto** per il tuo gestionale e per l'applicazione per le prenotazioni")
 
-    # ---------------------------------------------------------------------------
-    # Possibility A: configura supabase (guide passo passo)
-    # ---------------------------------------------------------------------------
-    configure_new_supabase()
-    # ---------------------------------------------------------------------------
-    # Possibilità B: Ho già un progetto Supabase
-    # ---------------------------------------------------------------------------
+def expand_already_have_supabase():
     with st.expander("Ho già un progetto Supabase"):
         st.caption("Inserisci direttamente i parametri richiesti per il collegamento.")
 
@@ -246,7 +238,8 @@ with tab_remota:
         except Exception:
             saved_refs = []
 
-        saved_ref = st.session_state.get("supabase_saved_project_ref") if st.session_state.get("supabase_credentials_saved") else None
+        saved_ref = st.session_state.get("supabase_saved_project_ref") if st.session_state.get(
+            "supabase_credentials_saved") else None
         if not saved_ref and saved_refs:
             saved_ref = saved_refs[-1]
 
@@ -297,21 +290,17 @@ with tab_remota:
                 else:
                     project_ref = extract_project_ref(project_url)
                     if not project_ref:
-                        st.error("Impossibile estrarre il Project Reference ID dall'URL. Verifica che l'URL sia corretto.")
+                        st.error(
+                            "Impossibile estrarre il Project Reference ID dall'URL. Verifica che l'URL sia corretto.")
                     else:
                         try:
                             # Salva il PAT nel Credential Manager (vault sicuro)
-                            store_pat(project_ref, pat_token)
-                            st.success("PAT salvato in modo sicuro. Avvio procedura di verifica...")
-                            st.info(
-                                f"Project Reference ID rilevato: {project_ref}. "
-                                "Il token è stato memorizzato temporaneamente."
-                            )
-                            # Verifica la connessione al progetto via Management API
-                            result = verify_project_connection(project_url, pat_token, verify=False)
+                            verify_project_connection(project_url, pat_token, verify=False)
                             st.success("Connessione al progetto Supabase verificata con successo.")
+                            store_pat(project_ref, pat_token)
                             st.session_state["supabase_credentials_saved"] = True
                             st.session_state["supabase_saved_project_ref"] = project_ref
+                            st.rerun()
                         except CredentialStoreUnavailableError:
                             # Se il vault non è disponibile, interrompiiamo senza salvare in chiaro
                             st.error(
@@ -327,6 +316,15 @@ with tab_remota:
                                 "Errore imprevisto durante la gestione delle credenziali. "
                                 "Riprova."
                             )
+
+
+with tab_remota:
+    st.info("Configura il tuo **supabase remoto** per il tuo gestionale e per l'applicazione per le prenotazioni")
+
+    # Possibility A: configura supabase (guide passo passo)
+    configure_new_supabase()
+    # Possibilità B: Ho già un progetto Supabase
+    expand_already_have_supabase()
 
 # st.markdown("---")
 render_page_header("Informazioni")
