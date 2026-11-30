@@ -50,19 +50,25 @@ def test_credential_store_unavailable_when_keyring_fail(monkeypatch):
     monkeypatch.setattr(mod.keyring, "get_keyring", lambda: fail.Keyring())
     assert credential_store_available() is False
 
-def test_store_and_read_pat_roundtrip(fake_keyring):
+def test_store_and_read_pat_roundtrip(fake_keyring, tmp_path, monkeypatch):
+    import services.supabase_credential_service as mod
+    monkeypatch.setattr(mod, "_registry_path", lambda: tmp_path / "supabase_credential_registry.json")
     store_pat("project-123", "my-secret-pat")
     assert read_pat("project-123") == "my-secret-pat"
 
 def test_read_missing_pat_returns_none(fake_keyring):
     assert read_pat("nonexistent") is None
 
-def test_delete_pat_removes_pat(fake_keyring):
+def test_delete_pat_removes_pat(fake_keyring, tmp_path, monkeypatch):
+    import services.supabase_credential_service as mod
+    monkeypatch.setattr(mod, "_registry_path", lambda: tmp_path / "supabase_credential_registry.json")
     store_pat("project-123", "pw")
     delete_pat("project-123")
     assert read_pat("project-123") is None
 
-def test_has_pat_returns_true_when_present(fake_keyring):
+def test_has_pat_returns_true_when_present(fake_keyring, tmp_path, monkeypatch):
+    import services.supabase_credential_service as mod
+    monkeypatch.setattr(mod, "_registry_path", lambda: tmp_path / "supabase_credential_registry.json")
     store_pat("project-123", "pw")
     assert has_pat("project-123") is True
 
