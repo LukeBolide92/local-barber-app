@@ -38,6 +38,11 @@ from services.supabase_bootstrap_service import SupabaseBootstrapError, run_remo
 from utils.page_header import render_page_header
 from utils.supabase import extract_project_ref
 
+@st.dialog("Mancano le credenziali supabase")
+def mostra_error_credenziali_mancano():
+    st.error("Mancano le credenziali supabase")
+
+
 st.subheader("Impostazioni")
 
 mode = get_mode()
@@ -92,7 +97,7 @@ else:
                     credentials_ready = False
 
             if not credentials_ready:
-                st.error("Mancano le credenziali supabase")
+                mostra_error_credenziali_mancano()
             else:
                 project_url = f"https://{saved_ref}.supabase.co"
                 try:
