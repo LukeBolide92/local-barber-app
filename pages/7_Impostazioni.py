@@ -50,6 +50,8 @@ def show_succesfull_migration():
 @st.dialog("Connessione riuscita")
 def show_remote_db_connected():
     st.success("Salva la modalità remota in alto per utilizzare le credenziali del database remoto")
+    if st.button("Chiudi e continua"):
+        st.rerun()
 
 
 st.subheader("Impostazioni")
