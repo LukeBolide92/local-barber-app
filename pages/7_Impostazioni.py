@@ -43,11 +43,11 @@ from utils.supabase import extract_project_ref
 def show_credential_error():
     st.error("Mancano le credenziali supabase")
 
-@st.dialog("Database remoto configurato")
+@st.dialog(title = "Database configurato", on_dismiss="rerun")
 def show_succesfull_migration():
-    st.success("Supabase configurato correttamente")
+    st.success("Database configurato correttamente")
 
-@st.dialog("Connessione riuscita")
+@st.dialog("Connessione riuscita", dismissible=False)
 def show_remote_db_connected():
     st.success("Salva la modalità remota in alto per utilizzare le credenziali del database remoto")
     if st.button("Chiudi e continua"):
@@ -88,13 +88,8 @@ def set_local_remote_mode():
             project_url = f"https://{saved_ref}.supabase.co"
             try:
                 run_remote_migration_via_management_api(project_url, pat, verify=False)
-                show_succesfull_migration()
             except SupabaseBootstrapError as e:
                 st.error(f"Errore durante la migrazione remota: {e}")
-
-    elif selected_mode == 'local':
-        show_succesfull_migration()
-
     return save_mode
 
 
@@ -125,12 +120,11 @@ else:
         key="database_mode_radio",
     )
     if st.button("Salva modalità", type="secondary"):
-        can_save_mode = True
         can_save_mode = set_local_remote_mode()
 
         if can_save_mode:
             set_mode(selected_mode)
-            st.rerun()
+            show_succesfull_migration()
 
 def configure_new_supabase():
     with st.expander("Crea un progetto Supabase"):
