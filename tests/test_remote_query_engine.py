@@ -47,3 +47,12 @@ def test_session_factory_still_overrides_dispatcher(fake_mode):
 
     with database.get_session(session_factory=FakeLocalSession) as session:
         assert isinstance(session, FakeLocalSession)
+
+
+def test_app_source_does_not_call_init_db_in_remote_branch():
+    source = open("app.py", encoding="utf-8").read()
+
+    first_init = source.find("init_db()")
+    assert first_init != -1
+    before = source[:first_init]
+    assert 'if mode != "remote":' in before

@@ -8,9 +8,10 @@ st.set_page_config(
     layout="wide",
 )
 
-init_db()
-
 mode = get_mode()
+
+if mode != "remote":
+    init_db()
 
 if mode is None:
     pg = st.navigation([
