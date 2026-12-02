@@ -1,5 +1,6 @@
 from datetime import date, time
 
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
@@ -121,3 +122,86 @@ def test_get_and_query_count():
 
     assert client.name == "Mario"
     assert total == 1
+
+
+def test_add_and_commit_sends_single_transaction_and_assigns_id():
+    query = FakeQueryService([("SELECT nextval", [{"nextval": "42"}])])
+    session = RemoteSession(query)
+    client = Client(name="Mario", phone="333", email=None)
+
+    session.add(client)
+    session.commit()
+
+    assert client.id == 42
+    batch = [call for call in query.calls if call.startswith("BEGIN;")][0]
+    assert batch.endswith("COMMIT;")
+    assert batch.count("BEGIN;") == 1
+    assert "INSERT INTO barber_app.clients" in batch
+
+
+def test_update_only_changed_columns():
+    query = FakeQueryService([
+        ("FROM barber_app.clients WHERE", [{"id": 1, "name": "Mario", "phone": "333", "email": None}]),
+    ])
+    session = RemoteSession(query)
+    client = session.get(Client, 1)
+
+    client.name = "Luigi"
+    session.commit()
+
+    update_call = [call for call in query.calls if "UPDATE barber_app.clients" in call][0]
+    assert "SET name" in update_call
+    assert "'Luigi'" in update_call
+    assert "phone" not in update_call
+
+
+def test_delete_sends_delete_in_batch():
+    query = FakeQueryService([
+        ("FROM barber_app.clients WHERE", [{"id": 1, "name": "Mario", "phone": "333", "email": None}]),
+    ])
+    session = RemoteSession(query)
+    client = session.get(Client, 1)
+
+    session.delete(client)
+    session.commit()
+
+    batch = [call for call in query.calls if call.startswith("BEGIN;")][0]
+    assert "DELETE FROM barber_app.clients WHERE barber_app.clients.id = 1" in batch
+
+
+def test_rollback_discards_writes_without_api_write():
+    query = FakeQueryService([("SELECT nextval", [{"nextval": "42"}])])
+    session = RemoteSession(query)
+    client = Client(name="Mario", phone="333", email=None)
+    session.add(client)
+
+    session.rollback()
+
+    assert not any(call.startswith("BEGIN;") for call in query.calls)
+    assert not any("INSERT INTO" in call for call in query.calls)
+
+
+def test_commit_error_sends_rollback_and_raises():
+    class FailingQuery(FakeQueryService):
+        def execute_sql(self, sql):
+            self.calls.append(sql)
+            if sql.startswith("BEGIN;"):
+                raise RuntimeError("errore remoto")
+            return super().execute_sql(sql)
+
+    query = FailingQuery([("SELECT nextval", [{"nextval": "42"}])])
+    session = RemoteSession(query)
+    session.add(Client(name="Mario", phone="333", email=None))
+
+    with pytest.raises(RuntimeError, match="errore remoto"):
+        session.commit()
+
+    assert "ROLLBACK;" in query.calls
+
+
+def test_context_manager_commits_without_exception():
+    query = FakeQueryService([("SELECT nextval", [{"nextval": "9"}])])
+    with RemoteSession(query) as session:
+        session.add(Client(name="Mario", phone="333", email=None))
+
+    assert any(call.startswith("BEGIN;") for call in query.calls)

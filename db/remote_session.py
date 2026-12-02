@@ -10,7 +10,7 @@ import re
 from datetime import date, datetime, time
 from typing import Optional
 
-from sqlalchemy import Column, MetaData, Table, select
+from sqlalchemy import Column, MetaData, Table, delete, insert, select, update
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.sql import Select
 
@@ -190,6 +190,120 @@ class RemoteSession:
 
     def query(self, entity) -> _RemoteQuery:
         return _RemoteQuery(self, entity)
+
+    def add(self, obj) -> None:
+        self._track(obj)
+        self._pending.append(("insert", obj))
+
+    def delete(self, obj) -> None:
+        self._deleted.add(obj)
+        self._pending = [(kind, item) for kind, item in self._pending if item is not obj]
+
+    def _insert_sql(self, obj) -> str:
+        table = REMOTE_TABLES[obj.__table__.name]
+        sequence_sql = (
+            f"SELECT nextval(pg_get_serial_sequence('{REMOTE_SCHEMA}.{table.name}', 'id'))"
+        )
+        rows = self._query.execute_sql(sequence_sql)
+        new_id = _scalar_value(list(rows[0].values())[0])
+        setattr(obj, "id", int(new_id))
+        values = {column.name: getattr(obj, column.name, None) for column in table.columns}
+        statement = insert(table).values(values)
+        return _compile(statement, qualify=False)
+
+    def _changes(self, obj) -> dict:
+        snapshot = self._snapshots.get(obj, {})
+        changes = {}
+        for column in obj.__table__.columns:
+            if column.name == "id":
+                continue
+            current = getattr(obj, column.name, None)
+            if current != snapshot.get(column.name):
+                changes[column.name] = current
+        return changes
+
+    def _update_sql(self, obj, changes: dict) -> str:
+        table = REMOTE_TABLES[obj.__table__.name]
+        statement = update(table).where(table.c.id == obj.id).values(changes)
+        return _compile(statement, qualify=False)
+
+    def _delete_sql(self, obj) -> str:
+        table = REMOTE_TABLES[obj.__table__.name]
+        statement = delete(table).where(table.c.id == obj.id)
+        return _compile(statement, qualify=False)
+
+    def _refresh_snapshots(self) -> None:
+        self._snapshots = {
+            obj: snapshot for obj, snapshot in self._snapshots.items() if obj not in self._deleted
+        }
+
+    def commit(self) -> None:
+        statements = []
+        for kind, obj in self._pending:
+            if kind == "insert":
+                statements.append(self._insert_sql(obj))
+
+        inserted = {obj for kind, obj in self._pending if kind == "insert"}
+        for obj, snapshot in list(self._snapshots.items()):
+            if obj in self._deleted or obj in inserted:
+                continue
+            changes = self._changes(obj)
+            if changes:
+                statements.append(self._update_sql(obj, changes))
+
+        for obj in self._deleted:
+            if getattr(obj, "id", None) is not None:
+                statements.append(self._delete_sql(obj))
+
+        self._pending.clear()
+        deleted = set(self._deleted)
+        self._deleted.clear()
+
+        if not statements:
+            return
+
+        sql = "BEGIN;\n" + ";\n".join(statements) + ";\nCOMMIT;"
+        try:
+            self._query.execute_sql(sql)
+        except Exception:
+            try:
+                self._query.execute_sql("ROLLBACK;")
+            except Exception:
+                logger.warning("Impossibile inviare ROLLBACK esplicito a Supabase.")
+            raise
+        self._refresh_snapshots()
+        for obj in self._snapshots:
+            self._snapshots[obj] = self._snapshot(obj)
+
+    def rollback(self) -> None:
+        for obj, snapshot in self._snapshots.items():
+            for name, value in snapshot.items():
+                setattr(obj, name, value)
+        self._pending.clear()
+        self._deleted.clear()
+        self._snapshots.clear()
+
+    def refresh(self, obj) -> None:
+        model = type(obj)
+        rows = self._query.execute_sql(_compile(select(model).where(model.id == obj.id), qualify=True))
+        if not rows:
+            return
+        for name, value in rows[0].items():
+            column = model.__table__.columns.get(name)
+            if column is not None:
+                setattr(obj, name, _convert(value, column.type))
+        self._snapshots[obj] = self._snapshot(obj)
+
+    def __enter__(self) -> "RemoteSession":
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> bool:
+        if exc_type is None:
+            self.commit()
+        else:
+            self.rollback()
+        self.close()
+        return False
 
     def _track(self, obj) -> None:
         self._snapshots.setdefault(obj, self._snapshot(obj))
