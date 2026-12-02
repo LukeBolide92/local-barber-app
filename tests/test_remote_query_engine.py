@@ -49,6 +49,13 @@ def test_session_factory_still_overrides_dispatcher(fake_mode):
         assert isinstance(session, FakeLocalSession)
 
 
+def test_impostazioni_disables_local_tab_in_remote_mode():
+    source = open("pages/7_Impostazioni.py", encoding="utf-8").read()
+
+    assert 'if mode == "remote":' in source
+    assert "Le statistiche e i backup locali sono disabilitati" in source
+
+
 def test_app_source_does_not_call_init_db_in_remote_branch():
     source = open("app.py", encoding="utf-8").read()
 
