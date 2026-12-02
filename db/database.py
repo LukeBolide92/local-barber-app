@@ -120,10 +120,32 @@ def init_db():
     logger.info("Database schema migrated to head.")
 
 
+def _build_remote_session():
+    """Costruisce una RemoteSession con il client HTTP remoto."""
+    from db.remote_session import RemoteSession
+    from services.supabase_query_service import SupabaseQueryService
+
+    return RemoteSession(SupabaseQueryService())
+
+
 @contextmanager
 def get_session(session_factory=None) -> Session:
-    """Context manager per sessioni DB con gestione errori e logging."""
-    session = (session_factory or SessionLocal)()
+    """Restituisce una sessione locale o remota in base alla modalita' DB.
+
+    Con ``session_factory`` il comportamento resta quello storico: viene usata
+    sempre la factory passata, ignorando la modalita' (usato dai test).
+    """
+    if session_factory is not None:
+        session = session_factory()
+    else:
+        from services.database_mode_service import get_mode
+
+        session = (
+            _build_remote_session()
+            if get_mode() == "remote"
+            else SessionLocal()
+        )
+
     try:
         yield session
         session.commit()
