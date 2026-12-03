@@ -515,3 +515,63 @@ Fase 6 (sicurezza): test di redazione segreti in log, default verify=True, gesti
 - Nessuna connessione di rete disponibile: l'endpoint `POST https://api.supabase.com/v1/projects/{ref}/database/query` (usato in `services/supabase_query_service.py:94`) e le API di gestione (OAuth Management API, Management API per SQL) non sono state verificate online.
 - Il codice indica che tale endpoint è già il mezzo corrente per eseguire SQL remoti (con PAT).
 - I file di documentazione aggiuntivi (`doc/ai-prompt/prompt-supabase.md`, `doc/ai-prompt/prompt.md`, `doc/functional/remote_db_operations.md`) sono stati consultati per il flusso remote.
+
+## 8. Decisioni architetturali definitive
+
+D1. RemoteSession non è componente definitivo
+
+- Motivazione: la Data API Supabase non è un protocollo SQL; `RemoteSession` invia SQL grezzo all'endpoint SQL della Management API con PAT, quindi richiede una credenziale amministrativa per le query quotidiane e dipende da un endpoint non ufficialmente stabile.
+- Vantaggi: eliminazione della dipendenza da endpoint non stabile e da credenziale amministrativa permanente.
+- Svantaggi: richiede un periodo di migrazione con RemoteSession come adapter.
+- Impatto sul codice esistente: nessuna modifica di codice (vincolo); RemoteSession resta come adapter temporaneo.
+- Impatto sulla futura app di prenotazione: minore complessità (nessuna dipendenza da SQL passthrough).
+
+D2. Architettura repository (SQLiteRepository / SupabaseRepository)
+
+- Motivazione: la logica applicativa deve essere indipendente dall'implementazione del repository.
+- Vantaggi: riuso della logica applicativa su SQLite e Supabase; i servizi possono mantenere la loro logica di business.
+- Svantagli: due implementazioni del repository da mantenere; il protocollo deve essere stabile.
+- Impatto sul codice esistente: i servizi ricevono il repository al posto della "sessione"; nessuna modifica di logica di business.
+- Impatto sulla futura app di prenotazione: la stessa logica di business può essere condivisa.
+
+D3. Classificazione corretta delle operazioni
+
+- Motivazione: la Data API supporta SELECT/filtri/INSERT/UPDATE/DELETE, relazioni via embedding, paginazione; aggregate e transazioni atomiche richiedono RPC.
+- Vantaggi: si evita l'over-classificazione (RPC inutili) e il sottostima delle capacità.
+- Svantagli: aggregate e transazioni atomiche richiedono funzioni RPC.
+- Impatto sul codice esistente: le funzioni con GROUP BY/COUNT/SUM (revenue_service, get_top_services, get_revenue_summary) vanno adattate.
+- Impatto sulla futura app di prenotazione: le aggregazioni per disponibilità/incassi vanno esposte via RPC.
+
+D4. RLS con mapping UID e schema separato
+
+- Motivazione: non si può fidarsi di claim JWT; servono autorizzazioni verificabili e dati pubblici separati.
+- Vantaggi: sicurezza verificabile, accesso anonimo limitato.
+- Svantagli: mapping UID↔titolare/collaboratori da gestire; policy più complesse.
+- Impatto sul codice esistente: nessuna modifica di codice (vincolo).
+- Impatto sulla futura app di prenotazione: accesso pubblico limitato a servizi/disponibilità.
+
+D5. Prenotazioni pubbliche via RPC (nessun Edge Function nel primo rilascio)
+
+- Motivazione: le funzioni RPC sono transazionali e possono eseguire check e inserimento atomicamente.
+- Vantaggi: atomicità, controllo di sovrapposizioni, niente infrastruttura extra.
+- Svantagli: la logica di prenotazione deve essere condivisa/concern con il gestionale.
+- Impatto sul codice esistente: nessuna modifica di codice.
+- Impatto sulla futura app di prenotazione: la creazione prenotazioni passa da UI a RPC.
+
+D6. Procedura di setup ibrida (Alembic + endpoint SQL Management API + OAuth/PAT temporanei)
+
+- Motivazione: il versionamento Alembic esistente è mantenuto; il PAT temporaneo è usato solo per il setup.
+- Vantaggi: niente credenziale amministratica permanente; procedura automatizzabile.
+- Svantagli: l'endpoint SQL della Management API è da verificare.
+- Impatto sul codice esistente: `run_remote_migration_via_management_api` resta per la migrazione; per le operazioni quotidiane passa al repository Supabase.
+- Impatto sulla futura app di prenotazione: minima.
+
+## 9. Questioni ancora aperte
+
+- Stato ufficiale dell'endpoint `POST /v1/projects/{ref}/database/query`.
+- Definizione esatta del mapping UID↔titolare/collaboratori.
+- Struttura esatta dello schema API esposto (`barber_public`: viste vs tabella esterna).
+- Strategia di rate limiting per la creazione prenotazioni pubbliche.
+- Scelta dei ruoli per le funzioni `SECURITY DEFINER`.
+- Modalità di gestione di Edge Functions, se mai introdotte in futuro.
+- Dettagli della transazione per prenotazioni concorrenti (lock mechanism scelta).
