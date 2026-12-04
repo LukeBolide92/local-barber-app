@@ -32,6 +32,8 @@ for _name, _table in Base.metadata.tables.items():
                 _column.type,
                 primary_key=_column.primary_key,
                 nullable=_column.nullable,
+                default=_column.default,
+                server_default=_column.server_default,
             )
         )
     REMOTE_TABLES[_name] = _remote
@@ -207,9 +209,27 @@ class RemoteSession:
         rows = self._query.execute_sql(sequence_sql)
         new_id = _scalar_value(list(rows[0].values())[0])
         setattr(obj, "id", int(new_id))
-        values = {column.name: getattr(obj, column.name, None) for column in table.columns}
+        values = self._insert_values(obj)
         statement = insert(table).values(values)
         return _compile(statement, qualify=False)
+
+    @staticmethod
+    def _insert_values(obj) -> dict:
+        """Costruisce i valori dell'INSERT per un oggetto.
+
+        I valori non impostati sull'oggetto vengono sostituiti con i
+        default Python-side dei column (es. ``status=BOOKED`` e
+        ``payment_status=UNPAID`` per gli appuntamenti), cosi' gli
+        INSERT remoti includono tutti i valori obbligatori.
+        """
+        table = REMOTE_TABLES[obj.__table__.name]
+        values = {}
+        for column in table.columns:
+            value = getattr(obj, column.name, None)
+            if value is None and column.default is not None:
+                value = column.default.arg
+            values[column.name] = value
+        return values
 
     def _changes(self, obj) -> dict:
         snapshot = self._snapshots.get(obj, {})

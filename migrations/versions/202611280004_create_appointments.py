@@ -17,6 +17,12 @@ depends_on = None
 
 def upgrade():
     _schema = "barber_app" if op.get_context().dialect.name == "postgresql" else None
+
+    def _fk_ref(table: str) -> str:
+        # Su SQLite non esiste lo schema "barber_app": il riferimento
+        # deve essere il nome della tabella (es. "clients.id").
+        return f"{_schema}.{table}" if _schema is not None else table
+
     op.create_table(
         "appointments",
         sa.Column("id", sa.Integer(), nullable=False),
@@ -33,9 +39,9 @@ def upgrade():
         sa.Column("payment_method", sa.String(length=50), nullable=True),
         sa.Column("price", sa.Float(), nullable=True),
         sa.Column("duration_minutes", sa.Integer(), nullable=True),
-        sa.ForeignKeyConstraint(["client_id"], ["barber_app.clients.id"]),
-        sa.ForeignKeyConstraint(["service_id"], ["barber_app.services.id"]),
-        sa.ForeignKeyConstraint(["collaborator_id"], ["barber_app.collaborators.id"]),
+        sa.ForeignKeyConstraint(["client_id"], [_fk_ref("clients.id")]),
+        sa.ForeignKeyConstraint(["service_id"], [_fk_ref("services.id")]),
+        sa.ForeignKeyConstraint(["collaborator_id"], [_fk_ref("collaborators.id")]),
         sa.PrimaryKeyConstraint("id"),
         schema=_schema,
     )

@@ -87,7 +87,7 @@ def set_local_remote_mode():
         else:
             project_url = f"https://{saved_ref}.supabase.co"
             try:
-                run_remote_migration_via_management_api(project_url, pat, verify=False)
+                run_remote_migration_via_management_api(project_url, pat)
             except SupabaseBootstrapError as e:
                 st.error(f"Errore durante la migrazione remota: {e}")
     return save_mode
@@ -357,7 +357,7 @@ def expand_already_have_supabase():
                     else:
                         try:
                             # Salva il PAT nel Credential Manager (vault sicuro)
-                            verify_project_connection(project_url, pat_token, verify=False)
+                            verify_project_connection(project_url, pat_token)
                             st.success("Connessione al progetto Supabase verificata con successo.")
                             show_remote_db_connected()
                             store_pat(project_ref, pat_token)

@@ -15,13 +15,14 @@ nelle fasi successive (Riconoscimento schema, Creazione automatica, Migrazioni).
 """
 
 import logging
+from typing import Optional
 
 import requests
 from requests.exceptions import RequestException
 from sqlalchemy import create_engine, inspect as sa_inspect
 
 from db.database import Base
-from utils.supabase import extract_project_ref
+from utils.supabase import extract_project_ref, ssl_verify
 
 logger = logging.getLogger(__name__)
 
@@ -34,12 +35,13 @@ class SupabaseBootstrapError(Exception):
     """Errore durante il collegamento o il bootstrap del database Supabase."""
 
 
-def verify_project_connection(project_url: str, pat: str, verify: bool = True) -> dict:
+def verify_project_connection(project_url: str, pat: str, verify: Optional[bool] = None) -> dict:
     """Verifica la connessione al progetto Supabase tramite Management API.
 
     Args:
         project_url: Project URL del progetto (es. https://xxxxx.supabase.co).
         pat: Personal Access Token per l'autenticazione alla Management API.
+        verify: Se ``None`` (default), la verifica viene letta dal file .env (chiave ``SUPABASE_VERIFY_SSL``); se ``False``, disattiva la verifica SSL (proxy/firewall aziendale).
 
     Returns:
         Dict con stato di connessione e dettagli del progetto.
@@ -49,6 +51,9 @@ def verify_project_connection(project_url: str, pat: str, verify: bool = True) -
     """
     if not project_url or not pat:
         raise SupabaseBootstrapError("Project URL e PAT sono obbligatori.")
+
+    if verify is None:
+        verify = ssl_verify()
 
     project_ref = extract_project_ref(project_url)
     if not project_ref:
@@ -154,7 +159,7 @@ def apply_migrations(url: str, revision: str = "head") -> None:
     command.upgrade(cfg, revision)
 
 
-def bootstrap_database(project_url: str, pat: str, db_url: str, verify: bool = True) -> dict:
+def bootstrap_database(project_url: str, pat: str, db_url: str, verify: Optional[bool] = None) -> dict:
     """Esegue il bootstrap completo del database (collegamento, analisi, migrazioni).
 
     Flusso:
@@ -167,7 +172,7 @@ def bootstrap_database(project_url: str, pat: str, db_url: str, verify: bool = T
         project_url: Project URL del progetto Supabase (es. ``https://<ref>.supabase.co``).
         pat: Personal Access Token per la Management API.
         db_url: SQLAlchemy URL del database da gestire (SQLite locale o Postgres remoto).
-        verify: Se impostato a ``False``, disattiva la verifica SSL (proxy/firewall aziendale).
+        verify: Se ``None`` (default), la verifica viene letta dal file .env (chiave ``SUPABASE_VERIFY_SSL``); se ``False``, disattiva la verifica SSL (proxy/firewall aziendale).
 
     Returns:
         Dict con lo stato del database e il flag ``migrated``.
@@ -202,7 +207,7 @@ def bootstrap_database(project_url: str, pat: str, db_url: str, verify: bool = T
         engine.dispose()
 
 
-def run_remote_migration_via_management_api(project_url: str, pat: str, verify: bool = False) -> dict:
+def run_remote_migration_via_management_api(project_url: str, pat: str, verify: Optional[bool] = None) -> dict:
     """Esegue la migrazione SQL sul database remoto tramite Management API.
 
     Genera il SQL della migrazione in modalita' offline tramite Alembic e lo invia
@@ -220,7 +225,7 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     Args:
         project_url: Project URL del progetto (es. ``https://<ref>.supabase.co``).
         pat: Personal Access Token per la Management API.
-        verify: Se impostato a ``False``, disattiva la verifica SSL (proxy/firewall aziendale).
+        verify: Se ``None`` (default), la verifica viene letta dal file .env (chiave ``SUPABASE_VERIFY_SSL``); se ``False``, disattiva la verifica SSL (proxy/firewall aziendale).
 
     Returns:
         Dict con stato dell'esecuzione della migrazione.
@@ -237,6 +242,9 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     project_ref = extract_project_ref(project_url)
     if not project_ref:
         raise SupabaseBootstrapError("Impossibile estrarre il Project Reference ID.")
+
+    if verify is None:
+        verify = ssl_verify()
 
     root = Path(__file__).resolve().parent.parent
     cfg = Config(str(root / "alembic.ini"))
@@ -339,7 +347,9 @@ def run_remote_migration_via_management_api(project_url: str, pat: str, verify: 
     raise SupabaseBootstrapError(f"Errore durante l'esecuzione della migrazione: HTTP {response.status_code}")
 
 
-def create_schema_if_not_exists(pat: str, url: str, verify: bool):
+def create_schema_if_not_exists(pat: str, url: str, verify: Optional[bool] = None):
+    if verify is None:
+        verify = ssl_verify()
     create_schema_sql = "CREATE SCHEMA IF NOT EXISTS barber_app;"
     try:
         schema_response = requests.post(url, headers={"Authorization": f"Bearer {pat}"},
@@ -353,7 +363,9 @@ def create_schema_if_not_exists(pat: str, url: str, verify: bool):
             f"Errore durante la creazione dello schema barber_app: HTTP {schema_response.status_code}")
 
 
-def create_alembic_version_if_not_exist(pat: str, url: str, verify: bool):
+def create_alembic_version_if_not_exist(pat: str, url: str, verify: Optional[bool] = None):
+    if verify is None:
+        verify = ssl_verify()
     create_version_table_sql = (
         "CREATE TABLE IF NOT EXISTS barber_app.alembic_version ("
         "version_num VARCHAR(32) NOT NULL,"

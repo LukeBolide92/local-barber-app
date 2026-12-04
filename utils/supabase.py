@@ -1,11 +1,14 @@
 """Utility per la configurazione e il collegamento Supabase del gestionale Private Barber Manager."""
 
+import os
 import re
+from pathlib import Path
 from typing import Optional
 
 from urllib.parse import urlparse
 
 _REDACTED = "***"
+_DOTENV_KEY = "SUPABASE_VERIFY_SSL"
 
 
 def extract_project_ref(project_url: str) -> Optional[str]:
@@ -63,3 +66,34 @@ def mask_token(token: str) -> str:
     if visible == len(token):
         return token
     return "****" + token[-visible:]
+
+
+def _dotenv_path() -> Path:
+    """Restituisce il percorso del file .env (override via BARBER_DOTENV)."""
+    override = os.environ.get("BARBER_DOTENV")
+    if override:
+        return Path(override)
+    return Path(__file__).resolve().parent.parent / ".env"
+
+
+def ssl_verify() -> bool:
+    """Restituisce il valore di verifica SSL per le chiamate a Supabase.
+
+    Il valore viene letto dal file .env tramite la chiave ``SUPABASE_VERIFY_SSL``.
+    Default: ``True`` (verifica attiva) se il file o la chiave non sono presenti.
+    """
+    path = _dotenv_path()
+    if not path.exists():
+        return True
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return True
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        if key.strip() == _DOTENV_KEY:
+            return value.strip().lower() not in ("false", "0", "no", "off")
+    return True

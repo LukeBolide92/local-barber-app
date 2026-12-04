@@ -20,7 +20,7 @@ def upgrade():
     op.create_table(
         "collaborators",
         sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("name", sa.String(length=50), nullable=False),
+        sa.Column("name", sa.String(length=100), nullable=False),
         sa.Column("role", sa.String(length=50), nullable=False),
         sa.Column("availability", sa.Integer(), nullable=False),
         sa.Column("start_time", sa.Time(), nullable=False),

@@ -14,7 +14,7 @@ from services.supabase_credential_service import (
     list_saved_project_refs,
     read_pat,
 )
-from utils.supabase import mask_token, redact_secrets
+from utils.supabase import mask_token, redact_secrets, ssl_verify
 
 logger = logging.getLogger(__name__)
 
@@ -72,12 +72,12 @@ class SupabaseQueryService:
         self,
         project_ref: Optional[str] = None,
         http=None,
-        verify: bool = False,
+        verify: Optional[bool] = None,
         timeout: int = DEFAULT_TIMEOUT,
     ) -> None:
         self.project_ref = _resolve_project_ref(project_ref)
         self._http = http or requests
-        self.verify = verify
+        self.verify = verify if verify is not None else ssl_verify()
         self.timeout = timeout
 
     def execute_sql(self, sql: str) -> list[dict]:
