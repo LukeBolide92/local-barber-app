@@ -108,17 +108,25 @@ with tab_list:
         )
 
         with st.expander("Gestisci appuntamento"):
-            appt_selected = st.selectbox(
-                "Seleziona appuntamento",
-                options=filtered,
-                format_func=lambda a: (
+            def _appt_option_label(a):
+                return (
                     f"#{a.id} - {a.date} {a.time.strftime('%H:%M')} - "
                     f"{a.client.name if a.client else '-'} ({a.service.name if a.service else '-'}) "
                     f"[{STATUS_LABELS.get(a.status, a.status)}]"
-                ),
+                )
+
+            appt_option_labels = [_appt_option_label(a) for a in filtered]
+            appt_selected = st.selectbox(
+                "Seleziona appuntamento",
+                options=appt_option_labels,
                 key="manage_appt_select",
             )
-            st.caption(f"Stato attuale: {STATUS_LABELS.get(appt_selected.status, appt_selected.status)}")
+            appt_selected = next(
+                (a for a in filtered if _appt_option_label(a) == appt_selected),
+                None,
+            )
+            if appt_selected is not None:
+                st.caption(f"Stato attuale: {STATUS_LABELS.get(appt_selected.status, appt_selected.status)}")
 
             act_col1, act_col2, act_col3 = st.columns(3)
             with act_col1:
@@ -375,21 +383,29 @@ with tab_new:
         st.warning(f"Per creare un appuntamento devi prima inserire: {', '.join(missing)}.")
     else:
         with st.form("new_appointment_form"):
+            client_options = [f"{c.name} ({c.phone})" for c in clients]
+            client_by_label = {f"{c.name} ({c.phone})": c for c in clients}
             selected_client = st.selectbox(
                 "Cliente",
-                options=clients,
-                format_func=lambda c: f"{c.name} ({c.phone})",
+                options=client_options,
             )
+            selected_client = client_by_label.get(selected_client)
+
+            service_options = [f"{s.name} - {s.duration_minutes} min (€ {s.price:.2f})" for s in services]
+            service_by_label = {f"{s.name} - {s.duration_minutes} min (€ {s.price:.2f})": s for s in services}
             selected_service = st.selectbox(
                 "Servizio",
-                options=services,
-                format_func=lambda s: f"{s.name} - {s.duration_minutes} min (€ {s.price:.2f})",
+                options=service_options,
             )
+            selected_service = service_by_label.get(selected_service)
+
+            collaborator_options = [f"{col.name} ({col.role})" for col in available_collaborators]
+            collaborator_by_label = {f"{col.name} ({col.role})": col for col in available_collaborators}
             selected_collaborator = st.selectbox(
                 "Collaboratore",
-                options=available_collaborators,
-                format_func=lambda col: f"{col.name} ({col.role})",
+                options=collaborator_options,
             )
+            selected_collaborator = collaborator_by_label.get(selected_collaborator)
             appt_date = st.date_input("Data", value=date.today())
             appt_time = st.time_input("Orario", value=time(9, 0))
             notes = st.text_area("Note", height=80)

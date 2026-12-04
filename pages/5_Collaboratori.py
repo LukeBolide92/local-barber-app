@@ -87,12 +87,14 @@ with tab_new:
 with tab_edit:
     st.subheader("Modifica collaboratore / orari")
     if collaborators:
+        collaborator_options = [f"{c.name} ({c.role})" for c in collaborators]
+        collaborator_by_label = {f"{c.name} ({c.role})": c for c in collaborators}
         current = st.selectbox(
             "Seleziona collaboratore",
-            options=collaborators,
-            format_func=lambda c: f"{c.name} ({c.role})",
+            options=collaborator_options,
             key="edit_collab_select",
         )
+        current = collaborator_by_label.get(current) if current else None
         if current:
             current_days = deserialize_work_days(current.work_days)
             role_idx = ROLE_OPTIONS.index(current.role) if current.role in ROLE_OPTIONS else 0

@@ -65,12 +65,14 @@ with tab_new:
 with tab_edit:
     st.subheader("Modifica servizio")
     if services:
+        service_options = [f"{s.name} (€ {s.price:.2f})" for s in services]
+        service_by_label = {f"{s.name} (€ {s.price:.2f})": s for s in services}
         current = st.selectbox(
             "Seleziona servizio",
-            options=services,
-            format_func=lambda s: f"{s.name} (€ {s.price:.2f})",
+            options=service_options,
             key="edit_service_select",
         )
+        current = service_by_label.get(current) if current else None
         if current:
             with st.form(f"edit_service_form_{current.id}"):
                 e_name = st.text_input("Nome *", value=current.name)

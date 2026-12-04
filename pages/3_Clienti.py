@@ -68,12 +68,14 @@ with tab_edit:
         all_clients = []
 
     if all_clients:
+        client_options = [f"{c.name} ({c.phone})" for c in all_clients]
+        client_by_label = {f"{c.name} ({c.phone})": c for c in all_clients}
         current = st.selectbox(
             "Seleziona cliente",
-            options=all_clients,
-            format_func=lambda c: f"{c.name} ({c.phone})",
+            options=client_options,
             key="edit_client_select",
         )
+        current = client_by_label.get(current) if current else None
         if current:
             with st.form(f"edit_client_form_{current.id}"):
                 e_name = st.text_input("Nome *", value=current.name)
