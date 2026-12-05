@@ -27,6 +27,7 @@ Progettato per funzionare interamente in locale su PC Windows senza servizi clou
   - Creazione di backup consistenti nella cartella `backups/`.
   - Download ed eliminazione dei backup salvati.
   - Ripristino sicuro da backup locale o da file `.db` caricato (con creazione automatica di un backup di sicurezza `barber_pre_restore_*.db` prima di sovrascrivere i dati).
+- **Info (`pages/8_Info.py`)**: spiega il progetto, la filosofia, la proprietà e il controllo dei propri dati, il confronto tra database locale e Supabase, i piani Free e Pro e le future prenotazioni online per i clienti.
 
 ---
 

@@ -94,11 +94,7 @@ def set_local_remote_mode():
 
 
 if mode is None:
-    st.markdown("### Introduzione")
     st.write(
-        "Benvenuto in **Private Barber Manager**.\n\n"
-        "Questo gestionale ti permette di gestire clienti, servizi, collaboratori, "
-        "appuntamenti e incassi.\n\n"
         "Per iniziare devi scegliere il database da utilizzare:\n"
         "- **Locale**: i dati restano sul database SQLite in locale.\n"
         "- **Remoto**: i dati vengono salvati su **Supabase** (database cloud).\n\n"

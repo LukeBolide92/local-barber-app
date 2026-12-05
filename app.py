@@ -16,6 +16,7 @@ if mode != "remote":
 if mode is None:
     pg = st.navigation([
         st.Page("pages/7_Impostazioni.py", title="Impostazioni", default=True),
+        st.Page("pages/8_Info.py", title="Info"),
     ])
 elif mode == "remote":
     pg = st.navigation([
@@ -26,6 +27,7 @@ elif mode == "remote":
         st.Page("pages/5_Collaboratori.py", title="Collaboratori"),
         st.Page("pages/6_Incassi.py", title="Incassi"),
         st.Page("pages/7_Impostazioni.py", title="Impostazioni"),
+        st.Page("pages/8_Info.py", title="Info"),
     ])
 else:
     pg = st.navigation([
@@ -36,6 +38,7 @@ else:
         st.Page("pages/5_Collaboratori.py", title="Collaboratori"),
         st.Page("pages/6_Incassi.py", title="Incassi"),
         st.Page("pages/7_Impostazioni.py", title="Impostazioni"),
+        st.Page("pages/8_Info.py", title="Info"),
     ])
 
 pg.run()
