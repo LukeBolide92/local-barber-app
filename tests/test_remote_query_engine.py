@@ -1,9 +1,13 @@
+from pathlib import Path
+
 import pytest
 from sqlalchemy.orm import Session
 
 import db.database as database
 import services.database_mode_service as mode_service
 from db.remote_session import RemoteSession
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture()
@@ -50,14 +54,14 @@ def test_session_factory_still_overrides_dispatcher(fake_mode):
 
 
 def test_impostazioni_disables_local_tab_in_remote_mode():
-    source = open("pages/7_Impostazioni.py", encoding="utf-8").read()
+    source = (PROJECT_ROOT / "pages" / "7_Impostazioni.py").read_text(encoding="utf-8")
 
     assert 'if mode == "remote":' in source
     assert "Le statistiche e i backup locali sono disabilitati" in source
 
 
 def test_app_source_does_not_call_init_db_in_remote_branch():
-    source = open("app.py", encoding="utf-8").read()
+    source = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
 
     first_init = source.find("init_db()")
     assert first_init != -1
