@@ -7,7 +7,7 @@ Tipo: pianificazione esecutiva
 ## Obiettivo
 
 Modificare il gestore **esistente** del pulsante `st.button("Salva modalità", type="secondary")`
-nella pagina `pages/7_Impostazioni.py` (ramo in cui la modalità è già impostata):
+nella pagina `app_pages/7_Impostazioni.py` (ramo in cui la modalità è già impostata):
 
 - Alla pressione, se la modalità selezionata è `"remote"`, verificare che esistano credenziali
   Supabase salvate (project_url + PAT).
@@ -23,7 +23,7 @@ nella pagina `pages/7_Impostazioni.py` (ramo in cui la modalità è già imposta
 
 ## Passi previsti
 
-1. Aggiungere `read_pat` agli import di `services.supabase_credential_service` in `pages/7_Impostazioni.py`.
+1. Aggiungere `read_pat` agli import di `services.supabase_credential_service` in `app_pages/7_Impostazioni.py`.
 2. In `if st.button("Salva modalità", type="secondary"):` (ramo `else:` con `mode is not None`):
    - se `selected_mode == "remote"`:
      - determinare il saved ref (da `list_saved_project_refs()` + `st.session_state`);

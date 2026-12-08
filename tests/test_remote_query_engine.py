@@ -54,7 +54,7 @@ def test_session_factory_still_overrides_dispatcher(fake_mode):
 
 
 def test_impostazioni_disables_local_tab_in_remote_mode():
-    source = (PROJECT_ROOT / "pages" / "7_Impostazioni.py").read_text(encoding="utf-8")
+    source = (PROJECT_ROOT / "app_pages" / "7_Impostazioni.py").read_text(encoding="utf-8")
 
     assert 'if mode == "remote":' in source
     assert "Le statistiche e i backup locali sono disabilitati" in source

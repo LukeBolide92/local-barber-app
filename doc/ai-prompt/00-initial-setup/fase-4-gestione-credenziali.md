@@ -22,7 +22,7 @@ Implementare la gestione sicura delle credenziali (Personal Access Token - PAT) 
 - `delete_pat(project_ref)`: Cancella il PAT dal vault, se presente.
 - `has_pat(project_ref)`: Verifica se esiste un PAT per il progetto.
 
-### 3. Modifica della Pagina "Impostazioni" (pages/7_Impostazioni.py)
+### 3. Modifica della Pagina "Impostazioni" (app_pages/7_Impostazioni.py)
 - Importa `store_pat`, `delete_pat`, `CredentialStoreUnavailableError`.
 - Flusso utente:
   1. L'utente inserisce Project URL e PAT.

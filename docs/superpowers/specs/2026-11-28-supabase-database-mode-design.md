@@ -4,7 +4,7 @@
 
 **Goal:** Permettere all'utente di scegliere (e modificare) la modalità database del gestionale (locale SQLite oppure remoto Supabase), con onboarding automatico verso le impostazioni quando la scelta non è ancora stata fatta.
 
-**Architecture:** Aggiunta di un servizio dedicato per la modalità DB + navigazione condizionale in `app.py` + flusso di scelta in `pages/7_Impostazioni.py`. Il salvataggio avviene in un file JSON dedicato; la migrazione viene eseguita subito dopo la scelta (locale via `init_db`, remota via bootstrap).
+**Architecture:** Aggiunta di un servizio dedicato per la modalità DB + navigazione condizionale in `app.py` + flusso di scelta in `app_pages/7_Impostazioni.py`. Il salvataggio avviene in un file JSON dedicato; la migrazione viene eseguita subito dopo la scelta (locale via `init_db`, remota via bootstrap).
 
 **Tech Stack:** Python 3.14, Streamlit, SQLAlchemy, Alembic, pytest.
 
@@ -46,11 +46,11 @@ Dopo aver impostato la scelta, **deve partire la migrazione**:
 
 ### 4.2 Navigazione (`app.py`)
 - Lista pagine costruita dinamicamente:
-  - `None` → `[st.Page("pages/7_Impostazioni.py", title="Impostazioni", default=True)]`
+  - `None` → `[st.Page("app_pages/7_Impostazioni.py", title="Impostazioni", default=True)]`
   - `"local"` → tutte le pagine, default `1_Dashboard`
   - `"remote"` → tutte le pagine, default `1_Dashboard`
 
-### 4.3 UI (`pages/7_Impostazioni.py`)
+### 4.3 UI (`app_pages/7_Impostazioni.py`)
 - Modalità `None`: introduzione + radio scelta + conferma.
 - Modalità impostata: radio modificabile + (se remota) flusso PAT/bootstrap esistente.
 

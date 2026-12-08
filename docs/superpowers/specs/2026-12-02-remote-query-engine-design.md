@@ -62,10 +62,10 @@ Facciata con la sotto-interfaccia di `Session` effettivamente usata:
 
 ### 3.4 `app.py` (modificato)
 
-- In modalità remota non chiama più `init_db()`: la migrazione remota resta quella già eseguita in `pages/7_Impostazioni.py` tramite `run_remote_migration_via_management_api`.
+- In modalità remota non chiama più `init_db()`: la migrazione remota resta quella già eseguita in `app_pages/7_Impostazioni.py` tramite `run_remote_migration_via_management_api`.
 - In locale il comportamento resta identico.
 
-### 3.5 `pages/7_Impostazioni.py` (modificato)
+### 3.5 `app_pages/7_Impostazioni.py` (modificato)
 
 - Quando la modalità è `remote`, la tab “Database locale” mostra un messaggio informativo e disabilita statistiche/backup/restore, perché sono operazioni specifiche del file SQLite.
 

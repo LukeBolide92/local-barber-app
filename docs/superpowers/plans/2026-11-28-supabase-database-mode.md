@@ -4,7 +4,7 @@
 
 **Goal:** Permettere la scelta della modalità database (locale/remoto) con onboarding automatico verso le impostazioni e esecuzione della migrazione subito dopo la scelta.
 
-**Architecture:** Servizio dedicato (`database_mode_service`) + navigazione condizionale in `app.py` + flusso UI in `pages/7_Impostazioni.py`.
+**Architecture:** Servizio dedicato (`database_mode_service`) + navigazione condizionale in `app.py` + flusso UI in `app_pages/7_Impostazioni.py`.
 
 **Tech Stack:** Python 3.14, Streamlit, SQLAlchemy, Alembic, pytest.
 
@@ -106,27 +106,27 @@ mode = get_mode()
 
 if mode is None:
     pg = st.navigation([
-        st.Page("pages/7_Impostazioni.py", title="Impostazioni", default=True),
+        st.Page("app_pages/7_Impostazioni.py", title="Impostazioni", default=True),
     ])
 elif mode == "remote":
     pg = st.navigation([
-        st.Page("pages/1_Dashboard.py", title="Dashboard", default=True),
-        st.Page("pages/2_Appuntamenti.py", title="Appuntamenti"),
-        st.Page("pages/3_Clienti.py", title="Clienti"),
-        st.Page("pages/4_Servizi.py", title="Servizi"),
-        st.Page("pages/5_Collaboratori.py", title="Collaboratori"),
-        st.Page("pages/6_Incassi.py", title="Incassi"),
-        st.Page("pages/7_Impostazioni.py", title="Impostazioni"),
+        st.Page("app_pages/1_Dashboard.py", title="Dashboard", default=True),
+        st.Page("app_pages/2_Appuntamenti.py", title="Appuntamenti"),
+        st.Page("app_pages/3_Clienti.py", title="Clienti"),
+        st.Page("app_pages/4_Servizi.py", title="Servizi"),
+        st.Page("app_pages/5_Collaboratori.py", title="Collaboratori"),
+        st.Page("app_pages/6_Incassi.py", title="Incassi"),
+        st.Page("app_pages/7_Impostazioni.py", title="Impostazioni"),
     ])
 else:
     pg = st.navigation([
-        st.Page("pages/1_Dashboard.py", title="Dashboard", default=True),
-        st.Page("pages/2_Appuntamenti.py", title="Appuntamenti"),
-        st.Page("pages/3_Clienti.py", title="Clienti"),
-        st.Page("pages/4_Servizi.py", title="Servizi"),
-        st.Page("pages/5_Collaboratori.py", title="Collaboratori"),
-        st.Page("pages/6_Incassi.py", title="Incassi"),
-        st.Page("pages/7_Impostazioni.py", title="Impostazioni"),
+        st.Page("app_pages/1_Dashboard.py", title="Dashboard", default=True),
+        st.Page("app_pages/2_Appuntamenti.py", title="Appuntamenti"),
+        st.Page("app_pages/3_Clienti.py", title="Clienti"),
+        st.Page("app_pages/4_Servizi.py", title="Servizi"),
+        st.Page("app_pages/5_Collaboratori.py", title="Collaboratori"),
+        st.Page("app_pages/6_Incassi.py", title="Incassi"),
+        st.Page("app_pages/7_Impostazioni.py", title="Impostazioni"),
     ])
 
 pg.run()
@@ -146,7 +146,7 @@ git commit -m "feat: fase 9 - navigazione condizionale in base alla modalita"
 ### Task 3: Settings UI – introduzione + scelta modalità
 
 **Files:**
-- Modify: `pages/7_Impostazioni.py`
+- Modify: `app_pages/7_Impostazioni.py`
 
 - [ ] **Step 1: Import del servizio modalità**
 
@@ -187,7 +187,7 @@ else:
 ### Task 4: Esecuzione migrazione post-scelta
 
 **Files:**
-- Modify: `pages/7_Impostazioni.py` (e/o servizio bootstrap)
+- Modify: `app_pages/7_Impostazioni.py` (e/o servizio bootstrap)
 
 - [ ] **Step 1: Local choice → `init_db()`**
 

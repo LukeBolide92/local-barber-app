@@ -40,7 +40,7 @@ Organizza il progetto in moduli Python separati.
 
 *Esempio:*
 
-- barber_manager/ app.py database.py models/ services/ pages/ 
+- barber_manager/ app.py database.py models/ services/ app_pages/ 
 - 1_Dashboard.py 
 - 2_Appuntamenti.py 
 - 3_Clienti.py 

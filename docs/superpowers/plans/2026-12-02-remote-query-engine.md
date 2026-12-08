@@ -17,7 +17,7 @@
 - Crea `tests/test_supabase_query_service.py`, `tests/test_remote_session.py`, `tests/test_remote_query_engine.py`.
 - Modifica `db/database.py`: dispatcher in `get_session()`.
 - Modifica `app.py`: niente `init_db()` in remoto.
-- Modifica `pages/7_Impostazioni.py`: tab locale disabilitata in remoto.
+- Modifica `app_pages/7_Impostazioni.py`: tab locale disabilitata in remoto.
 
 ---
 
@@ -1079,7 +1079,7 @@ git commit -m "fix: salta init_db locale in modalità remota"
 ### Task 6: Impostazioni — tab locale disabilitata in remoto
 
 **Files:**
-- Modify: `pages/7_Impostazioni.py`
+- Modify: `app_pages/7_Impostazioni.py`
 - Test: `tests/test_remote_query_engine.py`
 
 - [ ] **Step 1: Scrivi il test**
@@ -1087,7 +1087,7 @@ git commit -m "fix: salta init_db locale in modalità remota"
 ```python
 # da aggiungere a tests/test_remote_query_engine.py
 def test_impostazioni_disables_local_tab_in_remote_mode():
-    source = open("pages/7_Impostazioni.py", encoding="utf-8").read()
+    source = open("app_pages/7_Impostazioni.py", encoding="utf-8").read()
 
     assert "if mode == \"remote\":" in source
     assert "Le statistiche e i backup locali sono disabilitati" in source
@@ -1124,13 +1124,13 @@ Dopo la modifica la struttura è esattamente questa: `with tab_locale:` contiene
 - [ ] **Step 4: Verifica che il test passi e che il file compili**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_remote_query_engine.py -v`
-Run: `.venv/Scripts/python.exe -m py_compile pages/7_Impostazioni.py`
+Run: `.venv/Scripts/python.exe -m py_compile app_pages/7_Impostazioni.py`
 Expected: 5 passed e nessun errore di compilazione.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pages/7_Impostazioni.py tests/test_remote_query_engine.py
+git add app_pages/7_Impostazioni.py tests/test_remote_query_engine.py
 git commit -m "fix: disabilita statistiche e backup locali in modalità remota"
 ```
 

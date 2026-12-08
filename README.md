@@ -7,8 +7,8 @@ Progettato per funzionare interamente in locale su PC Windows senza servizi clou
 
 ## Funzionalità principali
 
-- **Dashboard (`pages/1_Dashboard.py`)**: riepilogo degli appuntamenti di oggi, numero appuntamenti e incassi giornalieri/mensili.
-- **Appuntamenti (`pages/2_Appuntamenti.py`)**:
+- **Dashboard (`app_pages/1_Dashboard.py`)**: riepilogo degli appuntamenti di oggi, numero appuntamenti e incassi giornalieri/mensili.
+- **Appuntamenti (`app_pages/2_Appuntamenti.py`)**:
   - Elenco filtrabile per data, collaboratore e stato con visualizzazione importo pagato.
   - Calendario con vista giornaliera o settimanale.
   - Creazione nuovo appuntamento con controlli automatici di disponibilità collaboratore (stato attivo, giorni lavorativi, fascia oraria) e conflitti di orario.
@@ -18,16 +18,16 @@ Progettato per funzionare interamente in locale su PC Windows senza servizi clou
   - Completamento: conserva prezzo e durata originari del servizio.
   - Pagamento: registrazione (solo per COMPLETED), rimborso (solo per COMPLETED), importo effettivamente incassato, data/ora pagamento, metodo (contanti/carta/altro).
   - Completamento e pagamento: pulsante **Completa e conferma pagamento** che porta l'appuntamento a COMPLETED e registra il pagamento (importo + metodo).
-- **Clienti (`pages/3_Clienti.py`)**: ricerca per nome/telefono/email, inserimento, modifica ed eliminazione (con validazione di unicità del nome).
-- **Servizi (`pages/4_Servizi.py`)**: gestione listino servizi con durata in minuti e prezzo (con validazione di unicità del nome).
-- **Collaboratori (`pages/5_Collaboratori.py`)**: gestione ruoli, disponibilità, orari di turno e giorni lavorativi (con validazione di unicità del nome).
-- **Incassi (`pages/6_Incassi.py`)**: riepilogo e grafici degli incassi giornalieri (ultimi 7 giorni), mensili (ultimi 6 mesi) e per periodo (Settimana, Mese, Trimestre, Anno).
-- **Impostazioni e Backup (`pages/7_Impostazioni.py`)**:
+- **Clienti (`app_pages/3_Clienti.py`)**: ricerca per nome/telefono/email, inserimento, modifica ed eliminazione (con validazione di unicità del nome).
+- **Servizi (`app_pages/4_Servizi.py`)**: gestione listino servizi con durata in minuti e prezzo (con validazione di unicità del nome).
+- **Collaboratori (`app_pages/5_Collaboratori.py`)**: gestione ruoli, disponibilità, orari di turno e giorni lavorativi (con validazione di unicità del nome).
+- **Incassi (`app_pages/6_Incassi.py`)**: riepilogo e grafici degli incassi giornalieri (ultimi 7 giorni), mensili (ultimi 6 mesi) e per periodo (Settimana, Mese, Trimestre, Anno).
+- **Impostazioni e Backup (`app_pages/7_Impostazioni.py`)**:
   - Stato e statistiche del database locale (`data/barber.db`).
   - Creazione di backup consistenti nella cartella `backups/`.
   - Download ed eliminazione dei backup salvati.
   - Ripristino sicuro da backup locale o da file `.db` caricato (con creazione automatica di un backup di sicurezza `barber_pre_restore_*.db` prima di sovrascrivere i dati).
-- **Info (`pages/8_Info.py`)**: spiega il progetto, la filosofia, la proprietà e il controllo dei propri dati, il confronto tra database locale e Supabase, i piani Free e Pro e le future prenotazioni online per i clienti.
+- **Info (`app_pages/8_Info.py`)**: spiega il progetto, la filosofia, la proprietà e il controllo dei propri dati, il confronto tra database locale e Supabase, i piani Free e Pro e le future prenotazioni online per i clienti.
 
 ---
 
@@ -81,7 +81,7 @@ local-barber-app/
 │   ├── appointment_service.py
 │   ├── revenue_service.py
 │   └── backup_service.py
-├── pages/                        # Schermate Streamlit
+├── app_pages/     # Schermate Streamlit
 │   ├── 1_Dashboard.py
 │   ├── 2_Appuntamenti.py
 │   ├── 3_Clienti.py
@@ -151,7 +151,7 @@ Le funzioni di revenue (`get_revenue_summary`, `get_daily_revenue`, `get_monthly
 
 ### Incassi e metriche (TASK 4)
 
-La dashboard economica (`pages/1_Dashboard.py`) e la pagina **Incassi** (`pages/6_Incassi.py`) espongono:
+La dashboard economica (`app_pages/1_Dashboard.py`) e la pagina **Incassi** (`app_pages/6_Incassi.py`) espongono:
 
 - **Incassi giornalieri** (ultimi 7 giorni) e **mensili** (ultimi 6 mesi) e per periodo (Settimana, Mese, Trimestre, Anno).
 - **Numero di servizi completati** (pagati) per periodo.

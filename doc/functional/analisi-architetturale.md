@@ -42,7 +42,7 @@ services/payment_service.py     # register_payment, register_refund, complete+pa
 services/revenue_service.py     # revenue per giorno/mese/periodo, top servizi, da registrare, rimborsi
 services/backup_service.py      # backup/restore file SQLite (sqlite3 backup API)
 models/client.py, service.py, collaborator.py, appointment.py  # ORM SQLAlchemy
-pages/1_Dashboard.py, 2_Appuntamenti.py, 3_Clienti.py, 4_Servizi.py,
+app_pages/1_Dashboard.py, 2_Appuntamenti.py, 3_Clienti.py, 4_Servizi.py,
      5_Collaboratori.py, 6_Incassi.py, 7_Impostazioni.py  # UI Streamlit
 migrations/env.py, migrations/versions/202611280001..4  # Alembic (4 revisioni: clients, services, collaborator, appointments)
 alembic.ini
@@ -53,7 +53,7 @@ Modalita' database: `local` (default), `remote`, o `None` (scelta da confermare 
 
 ### 1.2 Percorso completo di una richiesta dati
 
-Tutte le pagine usano `with get_session() as session:` (es. `pages/3_Clienti.py:20`) e poi chiamano i servizi passando `session`. Il dispatcher `get_session()` (`db/database.py:132`) sceglie:
+Tutte le pagine usano `with get_session() as session:` (es. `app_pages/3_Clienti.py:20`) e poi chiamano i servizi passando `session`. Il dispatcher `get_session()` (`db/database.py:132`) sceglie:
 
 - se viene passato `session_factory`, usa quella factory (per i test);
 - altrimenti, se `get_mode() == "remote"` costruisce un `RemoteSession` (`db/database.py:123`);
@@ -61,7 +61,7 @@ Tutte le pagine usano `with get_session() as session:` (es. `pages/3_Clienti.py:
 
 #### Esempio A — crea un cliente
 
-UI: `pages/3_Clienti.py:55` → `create_client(session, name, phone, email)`.
+UI: `app_pages/3_Clienti.py:55` → `create_client(session, name, phone, email)`.
 
 `services/client_service.py:5` (`create_client`):
 1. controlla duplicato nome (`select(Client).where(Client.name.ilike(...))` → `ValueError` se esiste);
@@ -73,7 +73,7 @@ In remoto: il `session` è un `RemoteSession`; `add()` registra l'oggetto in `_p
 
 #### Esempio B — elenca appuntamenti con join
 
-UI: `pages/1_Dashboard.py:15` / `pages/2_Appuntamenti.py` → `get_appointments_by_date` / `get_appointments(...)` (`services/appointment_service.py:160,351`).
+UI: `app_pages/1_Dashboard.py:15` / `app_pages/2_Appuntamenti.py` → `get_appointments_by_date` / `get_appointments(...)` (`services/appointment_service.py:160,351`).
 
 La query è:
 
@@ -93,7 +93,7 @@ list(session.execute(stmt).scalars().all())
 
 #### Esempio C — completa un appuntamento e registra il pagamento
 
-UI: `pages/2_Appuntamenti.py:152` → `complete_appointment_and_register_quick_payment` (`services/payment_service.py:48`).
+UI: `app_pages/2_Appuntamenti.py:152` → `complete_appointment_and_register_quick_payment` (`services/payment_service.py:48`).
 
 Flusso:
 1. `_validate_payment_for_registration`: richiede `appointment.status == COMPLETED` e `amount > 0`, e rifiuta se il pagamento è già PAID/REFUNDED;
@@ -275,7 +275,7 @@ Verifica conclusa: nel codice **non** è presente alcuna publishable key né alc
 
 ## 4. Fase 4 — Setup automatico del progetto
 
-Flusso attuale (da `pages/7_Impostazioni.py:129` `configure_new_supabase`, `set_local_remote_mode`, `services/supabase_bootstrap_service.py`):
+Flusso attuale (da `app_pages/7_Impostazioni.py:129` `configure_new_supabase`, `set_local_remote_mode`, `services/supabase_bootstrap_service.py`):
 
 1. Il cliente crea un account Supabase e un progetto (passo 1-2 della UI).
 2. Recupera il Project URL (`https://<ref>.supabase.co`) e genera un PAT (passo 3-4 della UI; il PAT è salvato nel Credential Manager tramite `store_pat`).
@@ -318,8 +318,8 @@ Proposta: mantenere il versionamento Alembic come fonte della verità; il gestio
 1. **`verify=False` di default** (disattiva la verifica SSL):
    - `services/supabase_query_service.py:75` — `verify: bool = False` nel costruttore di `SupabaseQueryService`;
    - `services/supabase_bootstrap_service.py:205` — `def run_remote_migration_via_management_api(..., verify: bool = False)`;
-   - chiamate con `verify=False`: `pages/7_Impostazioni.py:90`, `pages/7_Impostazioni.py:360`;
-   - anche `verify_project_connection` ha default `True` (`services/supabase_bootstrap_service.py:37`) ma viene chiamata con `verify=False` in `pages/7_Impostazioni.py:360`.
+   - chiamate con `verify=False`: `app_pages/7_Impostazioni.py:90`, `app_pages/7_Impostazioni.py:360`;
+   - anche `verify_project_connection` ha default `True` (`services/supabase_bootstrap_service.py:37`) ma viene chiamata con `verify=False` in `app_pages/7_Impostazioni.py:360`.
 2. **PAT usato per le query quotidiane**: sì. `SupabaseQueryService.execute_sql` legge il PAT dal vault per ogni esecuzione (`services/supabase_query_service.py:44-49,83+`), quindi le operazioni remote quotidiane dipendono dal PAT salvato; questo contraddice il vincolo "le applicazioni non devono avere credenziali PostgreSQL" (il PAT è una credenziale amministrativa).
 3. **Permanenza delle credenziali nel Credential Manager**: il PAT è memorizzato con `keyring` (servizio `PrivateBarberManager`, username `supabase-pat:<ref>`) in `services/supabase_credential_service.py:109-136`; il registro dei project ref è in `data/supabase_credential_registry.json`.
 4. **Esposizione in log**: `redact_secrets()` (`utils/supabase.py:34`) e `mask_token()` (`utils/supabase.py:51`) sono usati per mascherare il PAT nelle eccezioni (`services/supabase_query_service.py:105,111-113`; messaggi con `mask_token(self.project_ref)`).
@@ -342,7 +342,7 @@ Proposta: mantenere il versionamento Alembic come fonte della verità; il gestio
 
 Elenco con file:linea:
 
-1. `verify=False` di default in `services/supabase_query_service.py:75`, `services/supabase_bootstrap_service.py:205`, chiamate in `pages/7_Impostazioni.py:90,360`.
+1. `verify=False` di default in `services/supabase_query_service.py:75`, `services/supabase_bootstrap_service.py:205`, chiamate in `app_pages/7_Impostazioni.py:90,360`.
 2. Il PAT è necessario per le query quotidiane (`services/supabase_query_service.py:44-49`) → le app client dipendono da una credenziale amministrativa.
 3. Nessuna policy RLS, nessuna funzione RPC, nessuna autenticazione (`grep` nessun risultato).
 4. Le migrazioni non creano le colonne di pagamento; vengono aggiunte runtime da `_add_payment_columns_if_missing` (`db/database.py:56`) con backfill.
@@ -354,11 +354,11 @@ Elenco con file:linea:
 10. Conflitti/disponibilità valutati in Python (pre-check + INSERT separati) → rischio di race condition nella creazione di prenotazioni in remoto (le check non sono atomiche).
 11. Nessuna gestione refresh token; nessuna rotazione JWT.
 12. Nessuna estensione/index strategico (nessuna creazione di indici nel codice).
-13. Il setup manuale richiede conoscenza del PAT e del flusso (UI con istruzioni in `pages/7_Impostazioni.py:129+`).
+13. Il setup manuale richiede conoscenza del PAT e del flusso (UI con istruzioni in `app_pages/7_Impostazioni.py:129+`).
 
 ### 7.2 Componenti da mantenere
 
-- Struttura dei moduli (pages, services, models, db) e la sessione compatibile `RemoteSession` (come base per il remote).
+- Struttura dei moduli (app_pages, services, models, db) e la sessione compatibile `RemoteSession` (come base per il remote).
 - `SupabaseQueryService` come adapter SQL→Management API (se l'endpoint resta lo strumento).
 - `database_mode_service` (switch locale/remote) e `get_session` dispatcher.
 - Tutte le funzioni di servizio con le loro regole di business (stati appuntamento, pagamenti, disponibilità, conflicti).

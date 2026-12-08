@@ -6,8 +6,8 @@
 
 ## 1. Stack e struttura livelli
 
-- **Entry point**: `app.py` → `main.py` (wrapper `streamlit run app.py`) → `st.navigation` con 7 pages in `pages/`.
-- **Livello UI**: `pages/1_Dashboard.py` … `pages/7_Impostazioni.py`. Nessun accesso diretto al DB da UI; tutti i dati passano dai service.
+- **Entry point**: `app.py` → `main.py` (wrapper `streamlit run app.py`) → `st.navigation` con 7 pages in `app_pages/`.
+- **Livello UI**: `app_pages/1_Dashboard.py` … `app_pages/7_Impostazioni.py`. Nessun accesso diretto al DB da UI; tutti i dati passano dai service.
 - **Livello servizi**: `services/` (client, service, collaborator, appointment, payment, revenue, backup). `services/__init__.py` è vuoto: gli import sono per modulo (`from services.client_service import ...`).
 - **Livello modelli**: `models/` (`Client`, `Service`, `Collaborator`, `Appointment`) — SQLAlchemy 2.0 style (`Mapped`/`mapped_column`), `DeclarativeBase` da `db.database.Base`.
 - **Livello dati**: `db/database.py` (engine SQLite, sessioni, init/migrazioni).
