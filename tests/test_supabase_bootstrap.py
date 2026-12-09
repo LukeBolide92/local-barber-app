@@ -108,7 +108,7 @@ class TestStampSchema:
         stamp_schema(f"sqlite:///{db_file}", "head")
         with engine.begin() as conn:
             rows = conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
-        assert rows[0][0] == "202611280004_create_appointments"
+        assert rows[0][0] == "202611280005_create_apifunctions"
 
 
 class TestAnalyzeSchema:
@@ -144,7 +144,7 @@ class TestApplyMigrations:
         assert result["status"] == "ready"
         with engine.begin() as conn:
             rows = conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
-        assert rows[0][0] == "202611280004_create_appointments"
+        assert rows[0][0] == "202611280005_create_apifunctions"
         engine.dispose()
 
     def test_apply_migrations_idempotent_on_ready_db(self):
