@@ -11,10 +11,18 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MIGRATION_PATH = REPO_ROOT / "migrations" / "versions" / "202611280005_create_apifunctions.py"
+MIGRATION_HARDENING_PATH = REPO_ROOT / "migrations" / "versions" / "202611280006_api_hardening.py"
 
 
 def load_migration():
     spec = importlib.util.spec_from_file_location("mig_api_functions", MIGRATION_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load_hardening_migration():
+    spec = importlib.util.spec_from_file_location("mig_api_hardening", MIGRATION_HARDENING_PATH)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -32,6 +40,7 @@ def test_existing_revisions_unchanged():
         "202611280002_create_services": "202611280001_create_clients",
         "202611280003_create_collaborator": "202611280002_create_services",
         "202611280004_create_appointments": "202611280003_create_collaborator",
+        "202611280006_api_hardening": "202611280005_create_apifunctions",
     }
     for path in sorted((REPO_ROOT / "migrations" / "versions").glob("*.py")):
         if path.name.startswith("202611280005"):
@@ -116,3 +125,39 @@ def test_offline_sql_generation_is_noop_for_sqlite():
     assert result.returncode == 0, result.stderr
     assert "CREATE SCHEMA api" not in result.stdout
     assert "api.get_public_services" not in result.stdout
+
+
+def test_hardening_revision_chain():
+    mod = load_hardening_migration()
+    assert mod.revision == "202611280006_api_hardening"
+    assert mod.down_revision == "202611280005_create_apifunctions"
+
+
+def test_hardening_upgrade_sql_uses_create_or_replace():
+    mod = load_hardening_migration()
+    sql = "\n".join(mod.UPGRADE_SQL)
+    assert "CREATE OR REPLACE FUNCTION api.get_public_services()" in sql
+    assert "CREATE OR REPLACE FUNCTION api.get_public_availability(" in sql
+    assert "CREATE OR REPLACE FUNCTION api.create_public_booking(" in sql
+
+
+def test_hardening_upgrade_sql_contains_new_checks():
+    mod = load_hardening_migration()
+    sql = "\n".join(mod.UPGRADE_SQL)
+    # validazione orari del collaboratore (in get_public_availability e create_public_booking)
+    assert "v_collab.start_time IS NULL OR v_collab.end_time IS NULL" in sql
+    # blocco date/ora passate in create_public_booking
+    assert "IF p_date < CURRENT_DATE THEN" in sql
+    assert "IF p_date = CURRENT_DATE AND p_time <= CURRENT_TIME THEN" in sql
+    # griglia degli slot (step 15 min da start_time)
+    assert "(EXTRACT(EPOCH FROM p_time)::int / 60 - EXTRACT(EPOCH FROM v_collab.start_time)::int / 60) % 15 <> 0" in sql
+
+
+def test_hardening_downgrade_restores_original_definitions():
+    mod = load_hardening_migration()
+    sql = "\n".join(mod.DOWNGRADE_SQL)
+    # le definizioni originali non usano CREATE OR REPLACE
+    assert "CREATE FUNCTION api.get_public_services()" in sql
+    assert "CREATE FUNCTION api.get_public_availability(" in sql
+    assert "CREATE FUNCTION api.create_public_booking(" in sql
+    assert "CREATE OR REPLACE" not in sql

@@ -6,16 +6,13 @@ Configurazione:
 Se la variabile non è impostata (o psycopg2 non è installato), i test vengono
 saltati: non vengono dichiarati superati.
 """
+import datetime
 import os
 import textwrap
 
 import pytest
 
 DSN = os.environ.get("BARBER_TEST_POSTGRES_DSN")
-
-pytestmark = pytest.mark.skipif(
-    not DSN, reason="BARBER_TEST_POSTGRES_DSN non impostato: test PostgreSQL non eseguibili"
-)
 
 
 def _driver_available():
@@ -26,7 +23,15 @@ def _driver_available():
         return False
 
 
-pytestmark = pytest.mark.skipif(not _driver_available(), reason="psycopg2 non installato")
+def _postgres_available():
+    return bool(DSN) and _driver_available()
+
+
+pytestmark = pytest.mark.skipif(
+    not _postgres_available(),
+    reason="BARBER_TEST_POSTGRES_DSN non impostato oppure psycopg2 non installato: "
+    "test PostgreSQL non eseguibili",
+)
 
 
 def _engine():
@@ -64,10 +69,14 @@ def db_engine():
 
 
 def q(db_engine, sql):
-    """Esegue una query e restituisce le righe."""
+    """Esegue una query di sola lettura in modalita' autocommit.
+
+    Le query di sola lettura non aprono transazioni: leggono solo dati
+    effettivamente committati.
+    """
     from sqlalchemy import text
 
-    with db_engine.connect() as conn:
+    with db_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         return conn.execute(text(sql)).fetchall()
 
 
@@ -76,12 +85,20 @@ def expect_pg_error(db_engine, sql):
     from sqlalchemy import text
     from sqlalchemy.exc import DBAPIError
 
-    with db_engine.connect() as conn:
+    with db_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         try:
             conn.execute(text(sql))
         except DBAPIError:
             return
     raise AssertionError("attesa un'eccezione PostgreSQL")
+
+
+def run(db_engine, sql):
+    """Esegue una scrittura e la rende persistente (commit)."""
+    from sqlalchemy import text
+
+    with db_engine.begin() as conn:
+        conn.execute(text(sql))
 
 
 # ---------------------------------------------------------------------------
@@ -173,6 +190,129 @@ def test_create_public_booking_inactive_collaborator(db_engine):
 
 def test_create_public_booking_missing_name(db_engine):
     expect_pg_error(db_engine, "SELECT * FROM api.create_public_booking(NULL, '333-123-4567', NULL, 1, 1, '2026-01-05', '10:00')")
+
+
+def test_create_public_booking_persists_booking_and_client(db_engine):
+    # crea una prenotazione (il cliente esistente Mario Rossi viene riuso)
+    q(db_engine, "SELECT * FROM api.create_public_booking('  Mario Rossi ', '333-123-4567', NULL, 1, 1, '2026-01-05', '13:00')")
+    # la prenotazione deve essere persistita e il cliente associato deve essere presente
+    rows = q(db_engine, "SELECT c.id FROM barber_app.clients AS c "
+                        "JOIN barber_app.appointments AS a ON a.client_id = c.id "
+                        "WHERE a.date = '2026-01-05' AND a.time = '13:00'")
+    assert len(rows) == 1
+
+
+def test_create_public_booking_rejects_past_date(db_engine):
+    past = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    expect_pg_error(db_engine, "SELECT * FROM api.create_public_booking('  Mario Rossi ', '333-123-4567', NULL, 1, 1, '%s', '10:00')" % past)
+
+
+def test_create_public_booking_rejects_past_time_today(db_engine):
+    today = datetime.date.today().isoformat()
+    expect_pg_error(db_engine, "SELECT * FROM api.create_public_booking('  Mario Rossi ', '333-123-4567', NULL, 1, 1, '%s', '00:00')" % today)
+
+
+def test_create_public_booking_rejects_off_grid_time(db_engine):
+    # Mario inizia alle 09:00 e la griglia pubblica ha step 15 min:
+    # 09:07 non e' allineato alla griglia
+    expect_pg_error(db_engine, "SELECT * FROM api.create_public_booking('  Mario Rossi ', '333-123-4567', NULL, 1, 1, '2026-01-05', '09:07')")
+
+
+def test_get_public_availability_rejects_incoherent_collaborator_hours(db_engine):
+    run(db_engine, "UPDATE barber_app.collaborators SET end_time = '08:00' WHERE id = 1")
+    try:
+        expect_pg_error(db_engine, "SELECT * FROM api.get_public_availability(1, '2026-01-05', 1, 15)")
+    finally:
+        run(db_engine, "UPDATE barber_app.collaborators SET end_time = '18:00' WHERE id = 1")
+
+
+def test_create_public_booking_rejects_incoherent_collaborator_hours(db_engine):
+    run(db_engine, "UPDATE barber_app.collaborators SET end_time = '08:00' WHERE id = 1")
+    try:
+        expect_pg_error(db_engine, "SELECT * FROM api.create_public_booking('  Mario Rossi ', '333-123-4567', NULL, 1, 1, '2026-01-05', '10:00')")
+    finally:
+        run(db_engine, "UPDATE barber_app.collaborators SET end_time = '18:00' WHERE id = 1")
+
+
+# ---------------------------------------------------------------------------
+# Test di concorrenza (due connessioni indipendenti, transazioni concorrenti)
+# ---------------------------------------------------------------------------
+
+def _booking_call(client, phone, service_id, collab_id, date, time):
+    return ("SELECT * FROM api.create_public_booking('%s', '%s', NULL, %d, %d, '%s', '%s')"
+            % (client, phone, service_id, collab_id, date, time))
+
+
+def _run_two_booking_attempts(sql_a, sql_b):
+    """Esegue due tentativi concorrenti di prenotazione con due connessioni
+    indipendenti (ogni connessione ha la propria transazione)."""
+    import psycopg2
+    import threading
+
+    conn_a = psycopg2.connect(DSN)
+    conn_b = psycopg2.connect(DSN)
+    results = {}
+
+    def attempt(conn, sql, key):
+        cur = conn.cursor()
+        try:
+            cur.execute(sql)
+            conn.commit()
+            results[key] = "ok"
+        except Exception:
+            results[key] = "err"
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    t_a = threading.Thread(target=attempt, args=(conn_a, sql_a, "a"))
+    t_b = threading.Thread(target=attempt, args=(conn_b, sql_b, "b"))
+    t_a.start()
+    t_b.start()
+    t_a.join()
+    t_b.join()
+    return results
+
+
+def test_concurrent_same_slot_only_one_accepted(db_engine):
+    sql = _booking_call('Mario Rossi', '333-123-4567', 1, 1, '2026-01-05', '15:00')
+    results = _run_two_booking_attempts(sql, sql)
+    assert sorted(results.values()) == ["err", "ok"], "una sola prenotazione deve essere accettata"
+    rows = q(db_engine, "SELECT COUNT(*) AS c FROM barber_app.appointments WHERE date='2026-01-05' AND time='15:00'")
+    assert rows[0][0] == 1
+
+
+def test_concurrent_non_overlapping_times_both_accepted(db_engine):
+    sql_a = _booking_call('Mario Rossi', '333-123-4567', 1, 1, '2026-01-05', '16:00')
+    sql_b = _booking_call('Mario Rossi', '333-123-4567', 1, 1, '2026-01-05', '16:30')
+    results = _run_two_booking_attempts(sql_a, sql_b)
+    assert results == {"a": "ok", "b": "ok"}, "i due orari non sovrapposti devono essere entrambi accettati"
+    rows = q(db_engine, "SELECT COUNT(*) AS c FROM barber_app.appointments WHERE date='2026-01-05' AND time IN ('16:00', '16:30')")
+    assert rows[0][0] == 2
+
+
+def test_concurrent_different_collaborators_do_not_block(db_engine):
+    # aggiunge un secondo collaboratore attivo (Luca2) che lavora il lunedì
+    work_days = '["Lunedì"]'
+    run(db_engine, "INSERT INTO barber_app.collaborators (name, role, availability, start_time, end_time, work_days) "
+                    "VALUES ('Luca2', 'Barbiere', 1, '09:00', '18:00', '%s')" % work_days)
+    sql_a = _booking_call('Mario Rossi', '333-123-4567', 1, 1, '2026-01-05', '14:00')
+    sql_b = _booking_call('Luca2', '333-222-3333', 1, 3, '2026-01-05', '14:00')
+    results = _run_two_booking_attempts(sql_a, sql_b)
+    assert results == {"a": "ok", "b": "ok"}, "collaboratori diversi non devono bloccarsi"
+    rows = q(db_engine, "SELECT COUNT(*) AS c FROM barber_app.appointments WHERE date='2026-01-05' AND time='14:00'")
+    assert rows[0][0] == 2
+
+
+def test_concurrent_overlapping_durations_only_one_accepted(db_engine):
+    sql_a = _booking_call('Mario Rossi', '333-123-4567', 1, 1, '2026-01-05', '17:00')
+    sql_b = _booking_call('Mario Rossi', '333-123-4567', 1, 1, '2026-01-05', '17:15')
+    results = _run_two_booking_attempts(sql_a, sql_b)
+    assert sorted(results.values()) == ["err", "ok"], "di due prenotazioni che si sovrappongono solo una deve essere accettata"
+    rows = q(db_engine, "SELECT COUNT(*) AS c FROM barber_app.appointments WHERE date='2026-01-05' AND time IN ('17:00', '17:15')")
+    assert rows[0][0] == 1
 
 
 # ---------------------------------------------------------------------------
