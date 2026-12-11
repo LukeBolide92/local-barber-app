@@ -1,0 +1,6 @@
+# La funzione public-booking è pubblica: le richieste non devono includere
+# un JWT Supabase. La sicurezza applicativa si basa sulla validazione degli
+# input e sui controlli della funzione SQL (vedi README, sezione "verify_jwt = false").
+
+[functions.public-booking]
+verify_jwt = false

@@ -14,18 +14,33 @@ La logica di business (validazione della disponibilità, creazione della prenota
 
 ## 1. Prerequisiti
 
-- Progetto Supabase (l'Edge Function richiede il piano Pro o superiore).
 - Supabase CLI (`supabase --version`).
+
+L'Edge Function è disponibile anche sul piano Free (limite indicativo di 500.000 invocazioni mensili; verificare la documentazione ufficiale aggiornata).
 
 ## 2. File
 
 ```
-supabase/functions/public-booking/
-├── index.ts
-└── README.md
+supabase/
+├── config.toml
+└── functions/
+    └── public-booking/
+        ├── index.ts
+        └── README.md
 ```
 
-## 3. Configurazione dei secrets
+## 3. Autenticazione (`verify_jwt = false`)
+
+La configurazione `supabase/config.toml` contiene:
+
+```toml
+[functions.public-booking]
+verify_jwt = false
+```
+
+`verify_jwt = false` rende la funzione pubblicamente raggiungibile senza JWT Supabase: le richieste al suo endpoint non devono includere un JWT. La sicurezza applicativa si basa sulla validazione degli input effettuata dall'Edge Function e sui controlli SQL esistenti (le funzioni RPC dello schema `api` restano invocabili solo con la `service_role`, che deve restare nei secrets server-side). La `SUPABASE_SERVICE_ROLE_KEY` non deve mai essere usata dal client pubblico.
+
+## 4. Configurazione dei secrets
 
 La funzione si autentica con la `service_role`. I segreti vanno impostati con il Supabase CLI:
 
@@ -38,7 +53,7 @@ Oppure nella dashboard: **Project → Settings → Functions → Secrets**.
 
 **Attenzione:** la chiave `service_role` deve essere utilizzata esclusivamente lato server, tramite i segreti della Edge Function. **Non deve mai essere usata dal client pubblico**, né inserita nel codice sorgente, nei file di configurazione o nel repository.
 
-## 4. Configurazione dello schema `api` negli Exposed Schemas (passaggio manuale)
+## 5. Configurazione dello schema `api` negli Exposed Schemas (passaggio manuale)
 
 Lo schema PostgreSQL `api` contiene esclusivamente le funzioni RPC per la prenotazione pubblica e **deve essere aggiunto manualmente alla lista "Exposed Schemas"** (Project → Settings → API).
 
@@ -46,13 +61,13 @@ Senza questa configurazione la Data API non espone lo schema `api` e quindi le f
 
 Lo schema `barber_app` **non** va esposto: le tabelle interne restano private.
 
-## 5. Deploy
+## 6. Deploy
 
 ```bash
 supabase functions deploy public-booking
 ```
 
-## 6. Endpoint
+## 7. Endpoint
 
 URL base: `https://<project-ref>.supabase.co/functions/v1/public-booking`
 
@@ -74,7 +89,7 @@ POST https://<project-ref>.supabase.co/functions/v1/public-booking/bookings
 
 Nota: `service_id` e `collaborator_id` sono **integer** (gli id delle tabelle interne), non UUID.
 
-## 7. Esempi Postman
+## 8. Esempi Postman
 
 ### GET /services
 
@@ -108,7 +123,7 @@ Nota: `service_id` e `collaborator_id` sono **integer** (gli id delle tabelle in
 }
 ```
 
-## 8. Risposte di esempio
+## 9. Risposte di esempio
 
 ### GET /services — successo
 
@@ -160,19 +175,19 @@ Errori derivanti dalla funzione SQL (mapping best-effort, mai dettagli SQL):
 
 - 404: `{ "error": "Resource not found" }` (es. `Service non trovato: ...`, `Collaboratore non trovato: ...`)
 - 409: `{ "error": "Booking conflict" }` (`Conflitto di orario: ...`)
-- 400: `{ "error": "Invalid request" }` (es. giorno non lavorativo, orario fuori turno, data precedente alla data corrente, ecc.)
+- 400: `{ "error": "Invalid request" }` (es. giorno non lavorativo, orario fuori turno, data precedente alla data corrente, collaboratore inattivo, ecc.)
 - 500: `{ "error": "Internal server error" }`
 
-## 9. Note sulle adattamenti rispetto al codice di riferimento
+## 10. Note sulle adattamenti rispetto al codice di riferimento
 
 - `service_id` e `collaborator_id` sono **integer** (non UUID), come da firma reale delle RPC (`p_service_id integer`, `p_collaborator_id integer`).
 - `slot_interval_minutes`: default `15`; il vincolo effettivo della funzione SQL è `> 0` (non l'intervallo 5–60 indicato nel codice di riferimento).
 - I controlli aggiuntivi di `api.create_public_booking` (data non precedente alla data corrente, orario sul grid di step 15, conflitto di sovrapposizione) sono eseguiti dalla funzione SQL; la Edge Function si limita a validare formato e tipi degli input.
 - Il mapping HTTP degli errori delle RPC è best-effort: le funzioni SQL usano `RAISE EXCEPTION` senza SQLSTATE dedicato, quindi i messaggi noti vengono riconosciuti; i dettagli SQL non vengono mai esposti al client.
 
-## 10. Sicurezza e configurazione Supabase
+## 11. Sicurezza e configurazione Supabase
 
-- `SUPABASE_SERVICE_ROLE_KEY` va usata esclusivamente lato server, tramite i secrets della Edge Function (vedi §3).
+- `SUPABASE_SERVICE_ROLE_KEY` va usata esclusivamente lato server, tramite i secrets della Edge Function (vedi §4).
 - Non utilizzare credenziali PostgreSQL.
 - Non modificare i permessi SQL già definiti.
 - Non concedere accesso `anon` o `authenticated` alle funzioni SQL.

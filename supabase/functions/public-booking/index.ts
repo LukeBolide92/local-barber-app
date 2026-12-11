@@ -63,6 +63,7 @@ interface RpcError {
 // mappatura HTTP si basa sui messaggi conosciuti. I dettagli SQL non
 // vengono mai esposti al client.
 const RPC_VALIDATION_FRAGMENTS = [
+  "Collaboratore inattivo",
   "Intervallo slot non valido",
   "Data non valida",
   "Durata servizio non valida",
