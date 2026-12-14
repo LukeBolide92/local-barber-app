@@ -71,15 +71,15 @@ const RPC_VALIDATION_FRAGMENTS = [
   "Giorno non lavorativo",
   "Orari del collaboratore non validi",
   "Orario di inizio fuori turno",
-  "Prenotazione che supera l'orario di chiusura",
+  "Prenotazione che supera l'orario di chiusura o la mezzanotte",
   "Orario fuori dalla griglia di prenotazione pubblica",
-  "Date precedente alla data corrente",
+  "Data precedente alla data corrente",
   "Orario gia' trascorso nella giornata corrente",
   "Nome cliente obbligatorio",
   "Telefono cliente obbligatorio",
   "service_id obbligatorio",
   "collaborator_id obbligatorio",
-  "Date e ora non valide",
+  "Data e ora non valide",
 ];
 
 function rpcErrorStatus(error: RpcError): number {
